@@ -1,5 +1,5 @@
 import { rivalOf, tie } from './bonds'
-import { clamp, gain } from './core'
+import { clamp, gain, honor } from './core'
 import type { StoryDef } from './events'
 import type { GameState } from './types'
 import { kadodeHead, midoPartnerLine, rivalVariant } from './rivalCareers'
@@ -43,7 +43,7 @@ const BASE: Record<string, StoryDef> = {
               'ナレーション：夜の公園。街灯の下は、ネタ合わせの一等地だ。今夜は先客がいた。御堂のコンビだった。',
               'ナレーション：御堂。学生お笑いの全国大会で準優勝したコンビのツッコミ。入学式の日から、ひとりだけ「経験者」の顔をしていた。授業で講師に褒められるのも、いつも御堂だ。',
               'ナレーション：正直、苦手なタイプだと思っていた。向こうも、こっちの名前は覚えていないだろうと思っていた。',
-              `御堂（ふつう）「${me(s)}くんだよね。ごめん、ここ21時から押さえてるんだ。表情の確認、暗いとできないから」`,
+              `御堂（ふつう）「${honor(me(s), 'くん')}だよね。ごめん、ここ21時から押さえてるんだ。表情の確認、暗いとできないから」`,
               '御堂（笑い）「あと、さっき通りがかりに聞こえた。ボケのあとのツッコミ、0.5秒早い。“間”は大事だよ」',
             ],
             choices: [
@@ -375,6 +375,7 @@ const BASE: Record<string, StoryDef> = {
     resolve: (s, c) => {
       if (c === 0) {
         s.flags.mido_open = true
+        s.flags.mido_tobi_told = true
         tie(s, 'mido', 8)
         s.motivation = clamp(s.motivation + 6)
       } else if (c === 1) {
@@ -439,7 +440,7 @@ const BASE: Record<string, StoryDef> = {
             ],
             choices: [
               { reply: ['御堂（笑い）「……それ、聞きたかった」', 'ナレーション：ドアが閉まる直前、御堂は電車に飛び乗った。窓の向こうで、親指を立てていた。'], label: '「門出、手加減せえへんで」', hint: 'やる気＋' },
-              { reply: ['御堂（照れ）「……何を」', `${me(s)}（ふつう）「お前とやるのがおもろい、って」`, '御堂（照れ）「……言えるわけないだろ。……言うけど」'], label: '「相方に、一回ちゃんと言うたら」', hint: '同期の結束＋' },
+              { reply: ['御堂（照れ）「……何を」', `${me(s)}（ふつう）「お前とやるのがおもろい、って」`, '御堂（照れ）「……言えるわけないだろ。……言うけど」'], label: '「相方に、一回ちゃんと言うたら」' },
               {
                 reply: [
                   'ナレーション：ノートを借りて、ホームのベンチの前で、高1のネタをやった。本当にひどかった。',
@@ -482,7 +483,7 @@ const BASE: Record<string, StoryDef> = {
                 hint: '表現力＋・体調−',
               },
               { reply: '真壁（笑い）「……袖、近い。……がんばる」', label: '「決勝で、その一言を聞かせてくれ。袖で待ってる」', hint: 'やる気＋' },
-              { reply: ['ナレーション：真壁も座った。しばらくして、真壁が小さく「……ありがと」と言った。', 'ナレーション：聞き返さなかった。聞き返したら、もう二度と言わない気がした。'], label: '何も言わずに、ベンチに座る', hint: '同期の結束＋' },
+              { reply: ['ナレーション：真壁も座った。しばらくして、真壁が小さく「……ありがと」と言った。', 'ナレーション：聞き返さなかった。聞き返したら、もう二度と言わない気がした。'], label: '何も言わずに、ベンチに座る' },
             ],
           },
     resolve: (s, c) => {
@@ -500,7 +501,7 @@ const BASE: Record<string, StoryDef> = {
       } else if (c === 1) {
         if (r === 'mido') {
           s.flags.mido_tsutae = true
-          s.dokiBond = clamp(s.dokiBond + 6)
+          tie(s, 'mido', 6)
         } else {
           s.flags.makabe_promise = true
           s.motivation = clamp(s.motivation + 8)
@@ -509,7 +510,7 @@ const BASE: Record<string, StoryDef> = {
         s.flags.mido_warai = true
         s.condition = clamp(s.condition - 6)
         s.money -= 2000
-      } else s.dokiBond = clamp(s.dokiBond + 6)
+      } else tie(s, 'makabe', 6)
     },
   },
 
@@ -522,13 +523,13 @@ const BASE: Record<string, StoryDef> = {
             place: 'izakaya',
             lines: [
               ...kadodeHead(s),
-              s.flags.mido_open ? '御堂（笑い）「1年でいちばん伸びたの、君らだったね。……学生の決勝で飛ばした話、誰にも言わないでよ」' : '御堂（笑い）「1年でいちばん伸びたの、君らだったね。4月は“天丼”も知らなかったのに」',
+              s.flags.mido_tobi_told ? '御堂（笑い）「1年でいちばん伸びたの、君らだったね。……学生の決勝で飛ばした話、誰にも言わないでよ」' : '御堂（笑い）「1年でいちばん伸びたの、君らだったね。4月は“天丼”も知らなかったのに」',
               midoPartnerLine(s),
             ],
             choices: [
               { reply: '御堂（笑い）「……4月にそれ言われてたら、鼻で笑ってた。今は、ちょっと怖い」', label: '「御堂、4月からも負けへんで」', hint: 'やる気＋' },
               { reply: '御堂（爆笑）「……天丼の書き方、まだ間違ってるよ。……ずるい」', label: '御堂の台本の余白に「天丼＝食べ物」と書き足して返す', hint: 'ワード力＋' },
-              { reply: ['御堂（照れ）「……乾杯の音頭、学生のときから苦手なんだよ」', 'ナレーション：結局、音頭を取った。御堂が、いちばん大きい声で「乾杯」と言った。'], label: '同期みんなで乾杯する', hint: '同期の結束＋' },
+              { reply: ['御堂（照れ）「……乾杯の音頭、学生のときから苦手なんだよ」', 'ナレーション：結局、音頭を取った。御堂が、いちばん大きい声で「乾杯」と言った。'], label: '同期みんなで乾杯する', hint: 'ライバルとの仲＋' },
             ],
           }
         : {
@@ -537,14 +538,14 @@ const BASE: Record<string, StoryDef> = {
             lines: [
               ...kadodeHead(s),
               '真壁（ふつう）「……メモ。最後のページ」',
-              ...(s.flags.makabe_promise ? ['真壁（笑い）「……一言。言えた。袖、近かった」'] : []),
+              ...(s.flags.makabe_promise ? [s.gradRank && s.gradRank <= 8 ? '真壁（笑い）「……一言。言えた。袖、近かった」' : '真壁（笑い）「……一言。言えた。……袖に、いなかったけど。客席、見えた」'] : []),
               `ナレーション：真壁が、メモ帳を1枚破って差し出した。いちばん上に「4月：${s.flags.nyugaku_ohayo ? 'おはようございます。声、でかい' : '見回してる人。わたしと、同じ'}」。いちばん下に「2月：おはようございます。言えた」。`,
               'ナレーション：裏返すと、もう1行だけあった。「来年も、隣の街灯」',
             ],
             choices: [
               { reply: '真壁（笑い）「……知ってる」', label: '「真壁、4月からも負けへんで」', hint: 'やる気＋' },
               { reply: '真壁（爆笑）「……ずるい」', label: 'メモに「真壁：しゃべらんのに一番うるさい」と書き足して返す', hint: 'ワード力＋' },
-              { reply: ['真壁（笑い）「……かんぱい」', 'ナレーション：いちばん声の小さい真壁が、いちばん最初にグラスを上げた。座敷がいちばん笑った。'], label: '同期みんなで乾杯する', hint: '同期の結束＋' },
+              { reply: ['真壁（笑い）「……かんぱい」', 'ナレーション：いちばん声の小さい真壁が、いちばん最初にグラスを上げた。座敷がいちばん笑った。'], label: '同期みんなで乾杯する', hint: 'ライバルとの仲＋' },
             ],
           },
     resolve: (s, c) => {
@@ -557,7 +558,6 @@ const BASE: Record<string, StoryDef> = {
         gain(s, 'word', 3)
       } else {
         tie(s, r, 5)
-        s.dokiBond = clamp(s.dokiBond + 5)
       }
     },
   },

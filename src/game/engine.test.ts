@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { BACKGROUNDS } from './data/backgrounds'
 import { TOTAL_TURNS, turnOf, weekInfo } from './data/calendar'
 import { createGame, doStage, endEvents, resolveStory, runWeek, type DayAction, type NightAction } from './engine'
+import { tie } from './bonds'
 import { buildEpilogue } from './epilogue'
 import { STORIES } from './events'
 import { TSUKKOMI_SCENES, gradeTsukkomi, gradeWord, pickScenes, playerLean, tsukkomiZones } from './showcase'
@@ -18,11 +19,12 @@ function botWeek(s: GameState, i: number): [DayAction, NightAction] {
   return [day, night]
 }
 
-function drainEvents(s: GameState): GameState {
+// grades：本番の見せ場の出来。渡さなければ見せ場なし（加点0）
+function drainEvents(s: GameState, grades?: ('great' | 'good' | 'miss')[]): GameState {
   let guard = 0
   while (s.pending.length && guard++ < 50) {
     const ev = s.pending[0]
-    if (ev.type === 'stage') s = doStage(s)
+    if (ev.type === 'stage') s = doStage(s, grades)
     else {
       const view = STORIES[ev.key].view(s, ev.params ?? {})
       s = resolveStory(s, 0, view.input ? 'テストコンビ' : undefined)
@@ -31,17 +33,17 @@ function drainEvents(s: GameState): GameState {
   return s
 }
 
-function playThrough(background: string, seed: number): GameState {
+function playThrough(background: string, seed: number, grades?: ('great' | 'good' | 'miss')[]): GameState {
   let s = createGame({ name: '山田太郎', callName: 'ヤマダ', background, origin: 'tokyo', role: 'boke', style: 'manzai', hairColor: '#333', outfit: 'parka', seed })
-  s = drainEvents(s)
+  s = drainEvents(s, grades)
   s = endEvents(s)
   let i = 0
   while (s.phase !== 'result' && i < 100) {
     const [d, n] = botWeek(s, i++)
     s = runWeek(s, d, n)
-    s = drainEvents(s)
+    s = drainEvents(s, grades)
     s = endEvents(s)
-    s = drainEvents(s)
+    s = drainEvents(s, grades)
   }
   return s
 }
@@ -126,6 +128,35 @@ describe('バランスの目安', () => {
     // 総代は簡単には取れない
     expect(grads.filter((g) => g === 1).length).toBeLessThan(10)
   })
+
+  it('見せ場をまずまずでこなすボットでも、賞レースの1回戦を通るのは半分くらいまで', () => {
+    let entries = 0
+    let passes = 0
+    for (let seed = 1; seed <= 30; seed++) {
+      const s = playThrough(BACKGROUNDS[seed % BACKGROUNDS.length].id, seed, ['good'])
+      entries += s.contestResults.length
+      passes += s.contestResults.filter((c) => c.result.includes('通過')).length
+    }
+    expect(passes / entries).toBeLessThan(0.6)
+  })
+})
+
+describe('10月からの発展イベント', () => {
+  it('行事が毎週あっても、仲の良い相手の3段目まで届く', () => {
+    let reached = 0
+    for (let seed = 1; seed <= 10; seed++) {
+      let s = createGame({ name: 'a', callName: 'a', role: 'boke', style: 'manzai', seed })
+      tie(s, 'tsujido', 80)
+      s = endEvents(drainEvents(s))
+      for (let i = 0; s.phase !== 'result' && i < 100; i++) {
+        const [d, n] = botWeek(s, i)
+        s = drainEvents(runWeek(s, d, n))
+        s = drainEvents(endEvents(s))
+      }
+      if ((s.counters.dev_tsujido ?? 0) >= 3) reached++
+    }
+    expect(reached).toBeGreaterThanOrEqual(5)
+  })
 })
 
 describe('ネタ見せの見せ場', () => {
@@ -187,14 +218,51 @@ describe('ネタ見せの見せ場', () => {
 })
 
 describe('主人公の設定', () => {
-  it('経歴は高校卒業、東京の実家住まい、見た目は性別で決まる', () => {
+  it('経歴は高校卒業、上京して一人暮らし、見た目は性別で決まる', () => {
     const s = createGame({ name: 'a', callName: 'a', gender: 'female', role: 'tsukkomi', style: 'conte', seed: 1 })
     expect(s.player.background).toBe('fresh')
-    expect(s.player.origin).toBe('local')
+    expect(s.player.origin).toBe('tokyo')
     expect(s.player.gender).toBe('female')
     expect(s.partner).toBeNull()
     const m = createGame({ name: 'b', callName: 'b', role: 'boke', style: 'manzai', seed: 1 })
     expect(m.player.gender).toBe('male')
     expect(m.player.hairColor).not.toBe(s.player.hairColor)
+  })
+})
+
+describe('話と仕組みのずれ（点検で見つかった分）', () => {
+  const base = () => endEvents(drainEvents(createGame({ name: 'a', callName: 'a', role: 'boke', style: 'manzai', seed: 5 })))
+
+  it('ネタ見せで順番が回ってこなかった回は、スベった扱いにしない', () => {
+    for (let seed = 1; seed <= 40; seed++) {
+      const s0 = { ...base(), rng: seed, queueChoice: 'last' as const, phase: 'event' as const, pending: [{ type: 'stage' as const, kind: 'netamise' as const }] }
+      const s = doStage(s0)
+      if (!s.lastStage?.unseen) continue
+      expect(s.counters.suberi ?? 0).toBe(s0.counters.suberi ?? 0)
+      expect(s.motivation).toBe(s0.motivation)
+      return
+    }
+    throw new Error('見てもらえない回が一度も出なかった')
+  })
+
+  it('居候させてくれるのは、仲と認めの両方が足りる先輩だけ', () => {
+    const run = (respect: number) => {
+      const s = base()
+      s.seniors = s.seniors.map((x) => (x.id === 'haibara' ? { ...x, like: 60, respect } : { ...x, like: 0, respect: 0 }))
+      s.pending = [{ type: 'story', key: 'debt' }]
+      s.phase = 'event'
+      return resolveStory(s, 0)
+    }
+    expect(run(10).flags.isourou).toBeFalsy()
+    expect(run(40).flags.isourou).toBe(true)
+  })
+
+  it('三校対抗戦に選ばれたら、舞台がある', () => {
+    const s = base()
+    s.flags.tokushin = true
+    s.pending = [{ type: 'story', key: 'sankou' }]
+    s.phase = 'event'
+    const t = resolveStory(s, 0)
+    expect(t.pending.some((e) => e.type === 'stage' && e.kind === 'sankou')).toBe(true)
   })
 })
