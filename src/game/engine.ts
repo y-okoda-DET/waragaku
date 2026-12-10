@@ -5,11 +5,11 @@ import { CIRCLE_PARTNER, INITIAL_SENIORS, PARTNER_CANDIDATES } from './data/peop
 import { DEV_STORIES, classmatesOf, scheduleBondEvent, seniorDrama, tie } from './bonds'
 import { applyKodawari } from './kodawari'
 import { TUNING, addSkill, clamp, count, gain, has, push, removeSkill, story, withGainScale, yen } from './core'
-import { STORIES, applyQueue } from './events'
+import { STORIES, applyQueue, queueHead } from './events'
 import { scriptOf } from './partnerLines'
 import { flavor } from './data/flavor'
 import { LUCKY, LUCKY_CHANCE } from './data/lucky'
-import { RIVAL_SCHEDULE, rivalOf } from './rivalEvents'
+import { RIVAL_SCHEDULE } from './rivalEvents'
 import { CAREER_SCENES, careerEvents, pickFlag } from './careers'
 import { Rng } from './rng'
 import { GRAD_PRELIM_RANK, STAGES, performStage } from './stage'
@@ -359,7 +359,7 @@ function queueUp(s: GameState, rng: Rng, month: number): void {
   if ((s.counters.queue_n ?? 0) < 2 || last === undefined) return story(s, 'queue')
   if (month === 10 || month === 1 || (last <= 1 && s.condition < 50)) return story(s, 'queue', { again: last })
   applyQueue(s, last, rng)
-  s.weekLog.push(`今月のネタ見せも、いつもどおり${QUEUE_DONE[last]}。`)
+  s.weekLog.push(`${queueHead(s)}いつもどおり${QUEUE_DONE[last]}。`)
 }
 
 // 月イチ寄席のある月（第4週）
@@ -421,14 +421,20 @@ function scheduleEvents(s: GameState, rng: Rng): void {
   }
   if (month === 12 && week === 3) story(s, 'tozai_select')
   if (month === 1 && week === 2) story(s, 'audition')
-  if (month === 2 && week === 2) story(s, 'grad_intro')
+  if (month === 2 && week === 2) {
+    // 門出の前の晩に、相方と最後の通しをやる（12月に飛んだくだりの続きを、最後まで聞く）
+    if (s.partner) story(s, 'saigo_no_tooshi')
+    story(s, 'grad_intro')
+  }
   // その経歴だけの出来事（careers.ts）
   for (const key of careerEvents(s, month, week)) story(s, key)
 
   // 発展イベントかランダムイベント（週に1つまで）。発展イベントが起きられるなら、そちらを優先しやすい
   // 10月からは毎週なにかの行事があるので、発展イベントだけは行事の週にも（半分くらいの確率で）起きる
   const free = s.pending.length === 0
-  const bonded = (free ? rng.chance(0.7) : s.turn >= turnOf(10, 1) && rng.chance(0.5)) && scheduleBondEvent(s, rng)
+  // 門出の週は、通し・袖・予選・決勝がひと続き。あいだに別の人の話を挟まない
+  const kadodeWeek = month === 2 && week === 2
+  const bonded = (free ? rng.chance(0.7) : s.turn >= turnOf(10, 1) && rng.chance(0.5)) && !kadodeWeek && scheduleBondEvent(s, rng)
   if (!bonded && s.pending.length === 0 && rng.chance(0.25)) {
     const pool: [string, Record<string, string | number>?][] = []
     // 「ネタを一行も書かない相方」の話なので、ネタを書く堂島と佐倉には起きない
@@ -643,26 +649,22 @@ function applyStageEffects(s: GameState, r: GameState['lastStage'] & {}, rng: Rn
       const p = 1 / (1 + Math.exp(-(r.score - GRAD_PRELIM_RANK.center) / GRAD_PRELIM_RANK.scale))
       const rank = Math.max(1, Math.min(groups, Math.round((1 - p) * groups) + rng.int(0, 2)))
       r.rank = rank
-      // 袖で相方の賭けに乗っていたら、その舞台の1行を足す
-      const hit = s.flags.aikata_yama && scriptOf(s)?.yamaHit(s)
-      if (hit) r.lines.push(hit)
+      // 袖で相方の賭けに乗っていたら、結果の前に、その舞台の場面を会話画面で見せる
+      const hit = s.flags.aikata_yama ? scriptOf(s)?.yamaHit(s, r.level >= 2, s.player.callName) : undefined
+      if (hit?.length) r.prelude = { title: '門出の舞台', place: 'butai', lines: hit }
       r.lines.push(`予選の順位は${groups}組中${rank}位。`)
       r.verdict = { head: `予選 ${groups}組中`, text: rank <= FINALISTS ? `${rank}位 決勝進出！` : `${rank}位`, good: rank <= FINALISTS }
       if (rank <= FINALISTS) {
         r.lines.push('決勝進出。2本目をやる。')
-        r.lines.push(rivalOf(s) === 'mido' ? '決勝の名簿に、御堂のコンビの名前もあった。' : '決勝の名簿に、真壁のコンビの名前もあった。')
+        // 決勝は、ライバルの組のすぐあとが出番。袖からライバルの出番を見てから、2本目に出る
+        story(s, 'kadode_rival', { from: 'sode' })
         push(s, { type: 'stage', kind: 'grad_final' })
       } else {
         s.gradRank = rank
         // 決勝に残れなかったときの講評は、辻堂の一言にする（笑いは取れたのに落ちた理由を、ここで言う）
-        r.comment = r.level >= 2 ? '辻堂「ウケた。……ウケただけの組が、今日は50組おった」' : '辻堂「おもんない。……1年、それを言い続けて悪かったな。次」'
-        r.lines.push(
-          rivalOf(s) === 'mido'
-            ? s.flags.mido_warai
-              ? '決勝は客席から観た。御堂のコンビの最後のツッコミの前に、御堂が舞台で吹き出した。0.5秒遅れたツッコミで、会場がその日いちばん沸いた。相方が、いちばん嬉しそうな顔をしていた。'
-              : '決勝は客席から観た。御堂のコンビは、台本にない一言で、その日いちばんの笑いを取っていた。'
-            : `決勝は客席から観た。真壁は最後までしゃべらなかった。暗転の直前に、ひとことだけ「おはようございます」。夜の劇場に朝の挨拶が響いて、会場がひっくり返った。${s.flags.makabe_promise ? '袖で待つ約束は、守れなかった。' : ''}`,
-        )
+        r.comment = r.level >= 2 ? '辻堂「ウケた。……ウケただけの組が、今日は山ほどおった」' : '辻堂「おもんない。……1年、それを言い続けて悪かったな。次」'
+        r.lines.push('決勝は、客席から観る。')
+        story(s, 'kadode_rival', { from: 'seki' })
       }
       break
     }
@@ -673,29 +675,8 @@ function applyStageEffects(s: GameState, r: GameState['lastStage'] & {}, rng: Rn
       s.gradRank = rank
       r.lines.push(rank === 1 ? '優勝。卒業総代に選ばれた。' : `決勝${rank}位。`)
       r.verdict = { head: '卒業大会「門出」決勝', text: rank === 1 ? '優勝！' : `${rank}位`, good: rank <= 3 }
-      // ライバルの結果【物語の回収】
-      if (rivalOf(s) === 'mido')
-        r.lines.push(
-          rank === 1
-            ? s.flags.mido_warai
-              ? '準優勝は御堂のコンビ。最後のツッコミの前に、御堂は舞台で吹き出していた。袖ですれ違ったとき、御堂は「笑っちゃった」とだけ言った。目が赤かった。'
-              : s.flags.mido_promise
-                ? '準優勝は御堂のコンビ。袖ですれ違ったとき、御堂は「手加減、しなかったね」とだけ言った。目が赤かった。'
-                : '準優勝は御堂のコンビ。袖で、御堂が拍手していた。目は笑っていなかった。'
-            : rank <= 3
-              ? `優勝は御堂のコンビだった。最後のツッコミは、0.5秒遅かった。${s.flags.mido_warai ? '御堂が、舞台の上で笑っていた。' : ''}台本にない間だった。`
-              : `御堂のコンビは、自分たちより1つ上だった。${s.flags.mido_warai ? '最後のツッコミの前に、御堂が一度だけ吹き出していた。' : ''}`,
-        )
-      else
-        r.lines.push(
-          rank === 1
-            ? s.flags.makabe_promise
-              ? '準優勝は真壁のコンビ。最後の一言の「おはようございます」は、約束どおり袖まではっきり届いた。真壁はキャップを取って、深く頭を下げた。'
-              : '準優勝は真壁のコンビ。最後の一言は「おはようございます」だった。真壁は袖で、メモ帳に何か書いていた。'
-            : s.flags.makabe_promise
-              ? '優勝は真壁のコンビだった。最後の一言の「おはようございます」は、袖で聞いた。インタビューで真壁は「……どうも」とだけ言った。会場がいちばん笑った。'
-              : '優勝は真壁のコンビだった。最後の一言は「おはようございます」。インタビューで真壁は「……どうも」とだけ言った。会場がいちばん笑った。',
-        )
+      // 結果発表とライバルの結果は、結果カードのあとの会話画面で見せる（kadode_kekka）【物語の回収】
+      story(s, 'kadode_kekka')
       if (rank === 1) s.fans += 30
       break
     }

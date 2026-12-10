@@ -252,7 +252,11 @@ function pickComment(state: GameState, b: Breakdown, level: number, rng: Rng): s
   if (level >= 3) return rng.pick(['「……まあ、悪くない」', '「それでええねん。次も持ってきて」', '「今日はこれで終わりでいい」'])
   if (has(state, 'shiagari') && level >= 1) return '「仕上がってるね」（それ以上は何も言われなかった）'
   if (state.neta.polish < 30) return rng.pick(['「言わされてる感がある」', '「練習してないやろ。学芸会ではない」'])
-  if (b.cards < 30) return rng.pick(['「おもんない」', '「どっかで見たことある。パクリやろ」', '「なんで面白いと思った？」'])
+  // ウケた回に「おもんない」や盗作の決めつけは言わない（順位と講評が食い違わないように）
+  if (b.cards < 30)
+    return level >= 2
+      ? rng.pick(['「どっかで見たことあるな。……まあ、ウケたらそれがお前らのや」', '「ウケたんは認める。次は、お前らしか言わんことを入れてこい」', '「なんで面白いと思った？ ……客は笑ろてたけどな」'])
+      : rng.pick(['「おもんない」', '「どっかで見たことあるな。お前らやないとあかん理由が、まだない」', '「なんで面白いと思った？」'])
   if (state.player.style === 'conte' && state.stats.expr < 30) return '「どこで誰が何をやっているのか全くわからない」'
   if (level === 2) return rng.pick(['「ツカミは良かった。後半もたつく」', '「オチ、もう一個先あるやろ」'])
   return rng.pick(['「ただの自己満でしょ」', '「お客さん置いてけぼりやな」', '「わけわからん」'])

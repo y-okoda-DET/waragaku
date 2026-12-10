@@ -266,8 +266,12 @@ function Game() {
           scenes={scenes}
           onDone={(grades) => {
             setScenes(null)
-            setGame(doStage(game, grades))
+            const next = doStage(game, grades)
+            setGame(next)
             setStageShown(true)
+            // 結果カードの前に見せる場面があれば、先に会話画面で読む（門出の予選：相方の賭け）
+            const pre = next.lastStage?.prelude
+            if (pre) setPopup({ title: pre.title, lines: pre.lines, startPlace: pre.place })
           }}
         />
       )

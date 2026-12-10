@@ -99,6 +99,8 @@ function inherit(s: GameState, id: string): void {
   const sr = c.group === 'senior' ? s.seniors.find((x) => x.id === id) : undefined
   if (sr && (sr.like < GIFT_LIKE || sr.respect < GIFT_RESPECT)) {
     s.weekLog.push(GIFT_MISS[id][sr.respect < GIFT_RESPECT ? 'respect' : 'like'])
+    // 次に同じ段をやり直すときは、同じ文を頭から読ませない（短い入りに替える）
+    s.flags[`retry_${id}`] = true
     s.counters[`dev_${id}`] = Math.max(0, (s.counters[`dev_${id}`] ?? 1) - 1)
     return
   }
@@ -113,9 +115,12 @@ const stepOf = (s: GameState, id: string) => s.counters[`dev_${id}`] ?? 0
 export function scheduleBondEvent(s: GameState, rng: Rng): boolean {
   const ready = BOND_CHARS.filter((c) => {
     if (!present(s, c)) return false
-    const step = stepOf(s, c.id)
     const chain = CHAINS[c.id]
+    // 時期の決まった段は、その時期を過ぎたら飛ばして次の段へ進める（春の紹介が秋に出たりしないように）
+    while (stepOf(s, c.id) < chain.length && expired(s, c.id, chain[stepOf(s, c.id)])) s.counters[`dev_${c.id}`] = stepOf(s, c.id) + 1
+    const step = stepOf(s, c.id)
     if (step >= chain.length) return false
+    if (chain[step].fixed || s.turn < (chain[step].from ?? 0)) return false
     if (c.group === 'douki' && s.turn < 2) return false // 相方見つけ会のあとから
     if (c.group === 'senior') return false // 先輩の話は、飲みに行ったときに進む（seniorDrama）
     if (c.group === 'rival' && s.turn <= turnOf(5, 4)) return false // 街灯の下（5/4）で初めて話してから
@@ -140,6 +145,22 @@ export function scheduleBondEvent(s: GameState, rng: Rng): boolean {
   s.counters[`devAt_${pick.id}`] = s.turn
   story(s, `dev_${pick.id}_${step}`)
   return true
+}
+
+// その段の時期が過ぎたか。「隣の番号シール」は8月3週の1回戦の受付の場面なので、もう見たか、その週を過ぎたら終わり
+function expired(s: GameState, id: string, ev: DevEvent): boolean {
+  if (ev.fixed) return !!s.flags[`seen_dev_${id}_fixed`] || s.turn >= (ev.until ?? 0)
+  return ev.until !== undefined && s.turn >= ev.until
+}
+
+// 漫才の大会の1回戦にエントリーした週、舞台の前に「隣の番号シール」を出す（御堂がライバルの年に、まだ見ていなければ）
+export function midoSeal(s: GameState): void {
+  const c = BOND_BY_ID.mido
+  if (!present(s, c) || s.flags.seen_dev_mido_fixed || stepOf(s, 'mido') > 1) return
+  s.flags.seen_dev_mido_fixed = true
+  if (stepOf(s, 'mido') === 1) s.counters.dev_mido = 2
+  s.counters.devAt_mido = s.turn
+  story(s, 'dev_mido_1')
 }
 
 // 先輩と飲みに行ったとき、その先輩の話が1つ進む。仲が足りなければ、ただの飲みで終わる
@@ -170,6 +191,9 @@ interface DevEvent {
   place: string
   lines: (s: GameState, me: string, partner: boolean) => string[]
   choices: DevChoice[]
+  from?: number // この週（turn）より前には起きない
+  until?: number // この週（turn）になったら、もう起きない（飛ばして次の段へ）
+  fixed?: boolean // 友好度では起きない。決まった行事の中で出す（midoSeal）
 }
 
 const CHAINS: Record<string, DevEvent[]> = {
@@ -178,20 +202,20 @@ const CHAINS: Record<string, DevEvent[]> = {
     {
       title: '向井の誘い',
       place: 'kyoushitsu',
-      lines: (_s, me) => [
+      lines: (s, me) => [
         'ナレーション：授業が終わると、向井が教室の出口で待っていた。',
         '向井（笑い）「なあ、今日飲み行かへん？ 同期10人くらい集めてんねん」',
-        'ナレーション：入学して1か月。向井はもう、同期の半分と連絡先を交換している。',
+        s.turn >= turnOf(7, 1) ? 'ナレーション：同期はずいぶん減った。それでも向井のスマホの連絡先は、増え続けている。' : 'ナレーション：入学して1か月。向井はもう、同期の半分と連絡先を交換している。',
         `${me}（驚き）「10人？ いつの間に」`,
         '向井（笑い）「“おはようございます”のついでに聞いたら、だいたい教えてくれんで。講師にも聞いたけど、教えてくれへんかった」',
       ],
       choices: [
         {
           reply: '向井（爆笑）「よっしゃ、11人目！」', label: '行く',
-          hint: '3,000円',
+          hint: '2,000円',
           apply: (s) => {
             tie(s, 'mukai', 8)
-            s.money -= 3000
+            s.money -= 2000
           },
         },
         { reply: '向井（笑い）「ほな、書けたら聞かせてや。飲みながら」', label: '今日はネタを書く', hint: '発想力＋', apply: (s) => (tie(s, 'mukai', 3), gain(s, 'idea', 2)) },
@@ -432,7 +456,11 @@ const CHAINS: Record<string, DevEvent[]> = {
     {
       title: '助手のノート',
       place: 'izakaya',
-      lines: (_s, me) => [
+      lines: (s, me) => s.flags.retry_haibara ? [
+        'ナレーション：また灰原と飲んだ。灰原が、カバンからあのノートをもう一度出した。',
+        '灰原（笑い）「こないだのネタ見せ、見てたで。……ほな今日も、トイレ長めに行ってくるわ」',
+        `${me}（笑い）「置き忘れる予告、やめてください」`,
+      ] : [
         'ナレーション：3回目の飲み。灰原が、カバンから助手用のノートを出してテーブルに置いた。',
         '灰原（ふつう）「助手やってたら、辻堂さんが誰を上げて誰を落とすか、だいたい見えてくる」',
         '灰原（考え中）「ネタの出来より、“前回言われたことを、次に直してきたか”を見てる。同じダメ出しを2回されたら、もう名前覚えてもらわれへん」',
@@ -480,7 +508,12 @@ const CHAINS: Record<string, DevEvent[]> = {
     {
       title: '飲みより、ネタ持ってこい',
       place: 'izakaya',
-      lines: (_s, me) => [
+      lines: (s, me) => s.flags.retry_ookouchi ? [
+        'ナレーション：また大河内の行きつけの店。座るなり、大河内が手を出した。',
+        '大河内（ふつう）「出せ。今日は、持ってきたんやろ」',
+        `${me}（驚き）「まだ乾杯もしてません」`,
+        '大河内（笑い）「ネタが先や。乾杯は、おもろかったらしたる」',
+      ] : [
         'ナレーション：3回目の飲み。大河内の行きつけの店。会計はもちろん大河内。',
         '大河内（ふつう）「飲みに付き合うやつは、なんぼでもおる。ありがたいけどな」',
         '大河内（怒り）「でもライブに呼ぶのは、ネタ持ってくるやつだけや。仲ええだけのやつは呼ばれへん」',
@@ -542,7 +575,12 @@ const CHAINS: Record<string, DevEvent[]> = {
     {
       title: 'ナカジの忠告',
       place: 'izakaya',
-      lines: (_s, me) => [
+      lines: (s, me) => s.flags.retry_nakaji ? [
+        'ナレーション：またナカジと、店の裏の安い居酒屋。',
+        'ナカジ（笑い）「この前の話、覚えてる？ 内緒の営業は受けちゃだめ、ってやつ」',
+        `${me}（ふつう）「覚えてます。167円の方が長生きできる」`,
+        'ナカジ（爆笑）「そこだけ覚えてるんだ」',
+      ] : [
         'ナレーション：3回目の飲み。2軒目に入ったところで、ナカジがまじめな顔になった。',
         'ナカジ（ふつう）「この界隈にいたら、そのうち“事務所に内緒の営業”の話が来る。ギャラ3万、とかね」',
         'ナカジ（怒り）「それだけは、俺の紹介でも受けちゃだめ。消えていった先輩、何人も見てる」',
@@ -673,6 +711,7 @@ const CHAINS: Record<string, DevEvent[]> = {
     {
       title: '仕上がってる新人',
       place: 'kyoushitsu',
+      until: turnOf(11, 1), // 11月1週「最後の枠」で御堂の自信が剥がれる。それより前の話
       lines: (_s, me) => [
         'ナレーション：ネタ見せで、御堂のコンビだけが最初から最後までウケていた。大学お笑いで4年やってきたらしい。',
         '辻堂（ふつう）「仕上がっとるな。次」',
@@ -681,13 +720,15 @@ const CHAINS: Record<string, DevEvent[]> = {
       ],
       choices: [
         { reply: '御堂（笑い）「いいね。1年後、覚えてたら言ってよ」', label: '「1年後、同じこと言えるか見とくわ」', hint: '度胸＋', apply: (s) => (tie(s, 'mido', 8), gain(s, 'guts', 2)) },
-        { reply: '御堂（驚き）「……え、本気で？ ……今の、ちょっと面白かった」', label: '「“天丼”って何？ 食べるやつ？」', hint: '対応力＋', apply: (s) => (tie(s, 'mido', 6), gain(s, 'adlib', 2)) },
+        { reply: '御堂（驚き）「……え、本気で？ ……今の、ちょっと面白かった」', label: '「“天丼”って何？ 食べるやつ？」', hint: '対応力＋', apply: (s) => (tie(s, 'mido', 6), gain(s, 'adlib', 2), (s.flags.mido_tendon = true)) },
         { reply: '御堂（ふつう）「……聞こえてるでしょ。顔に出てる」', label: '聞こえないふりをする', hint: '発想力＋', apply: (s) => (tie(s, 'mido', 3), gain(s, 'idea', 2)) },
       ],
     },
     {
       title: '隣の番号シール',
       place: 'livehouse',
+      fixed: true, // 8月3週、漫才の大会の1回戦にエントリーした週だけ（midoSeal）
+      until: turnOf(8, 3) + 1,
       lines: (_s, me) => [
         'ナレーション：漫才の大会の1回戦。受付で2,000円を払い、胸に番号シールを貼る。',
         'ナレーション：隣の番号を貼っていたのは、御堂だった。',
@@ -703,12 +744,14 @@ const CHAINS: Record<string, DevEvent[]> = {
     {
       title: '伸びしろ',
       place: 'rouka',
-      lines: (_s, me) => [
+      from: turnOf(10, 3), // 10月のクラス替えの掲示のあと
+      until: turnOf(2, 1), // 2月1週「終電のホーム」より前
+      lines: (s, me) => [
         'ナレーション：クラス分けの掲示。御堂の名前は、選抜になかった。',
         '御堂（落ち込み）「“仕上がってる”って、伸びしろがないって意味だったんだね」',
         '御堂（怒り）「学生のときの鉄板が、ここでは全部まばら。……君らは毎回ちょっとずつ変えてくるでしょ。あれ、腹立つ」',
         `${me}（考え中）「……それ、褒めてる？」`,
-        '御堂（笑い）「次は絶対負けない。それだけ言いに来た。……あと、天丼は食べ物じゃない」',
+        s.flags.mido_tendon ? '御堂（笑い）「次は絶対負けない。それだけ言いに来た。……あと、天丼は食べ物じゃない」' : '御堂（笑い）「次は絶対負けない。それだけ言いに来た。……以上。返事はいらない」',
       ],
       choices: [
         { reply: '御堂（笑い）「……離して。手汗、すごいから」', label: '「こっちこそ」と握手して、手を離さない', apply: (s) => (tie(s, 'mido', 8), inherit(s, 'mido')) },
@@ -752,6 +795,7 @@ const CHAINS: Record<string, DevEvent[]> = {
     {
       title: '真壁のメモ帳',
       place: 'kouen',
+      until: turnOf(2, 2), // 門出の打ち上げで「最後のページ」を渡される。それより前の話
       lines: (_s, me) => [
         'ナレーション：公園のベンチ。真壁がキャップのつばを少しだけ上げた。目までは、見えなかった。',
         '真壁（照れ）「しゃべるの、苦手。見るのは、得意」',

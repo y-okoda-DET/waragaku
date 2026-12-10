@@ -1,13 +1,14 @@
-import { DEV_STORIES, GIFT_LIKE, GIFT_RESPECT, affinity, classmatesOf, tie } from './bonds'
+import { DEV_STORIES, GIFT_LIKE, GIFT_RESPECT, affinity, classmatesOf, midoSeal, tie } from './bonds'
 import { kodawariOf } from './kodawari'
 import { PARTNER_STORIES, scriptOf } from './partnerLines'
 import { YEAR_STORIES } from './yearEvents'
-import { RIVAL_STORIES, rivalOf } from './rivalEvents'
+import { KADODE_STORIES, RIVAL_STORIES, rivalOf } from './rivalEvents'
 import { SENPAI_STORIES } from './senpaiEvents'
 import { CAREER_STORIES, nyugakuLines, ohayoReply } from './careers'
 import { CARDS } from './data/cards'
 import { PARTNER_CANDIDATES } from './data/people'
-import { clamp, count, gain, has, honor, kk, push, story, yen } from './core'
+import { clamp, count, gain, has, honor, kk, push, pv, story, yen } from './core'
+import { weekInfo } from './data/calendar'
 import { makePartner, splitUp } from './partner'
 import type { Rng } from './rng'
 import type { GameState } from './types'
@@ -49,8 +50,26 @@ function debtHelpers(s: GameState) {
 // ネタ見せの並び方。最初の2回は4択で選び、3回目からは前回と同じ並び方が既定になる（engine.ts の queueUp）
 export const QUEUE_LABEL = ['2時間前から最前列に並ぶ', '1時間前に並ぶ', 'ギリギリに行く', 'わざと列の後ろに並ぶ']
 const QUEUE_HINT: (string | undefined)[] = ['体調−・講師の機嫌＋', '体調−', undefined, '見てもらえないかも']
+// 毎月のネタ見せの入りの1行。月ごとに廊下の様子が変わる（同じ文を毎月読ませない）
+const QUEUE_HEAD: Record<number, string> = {
+  6: '6月のネタ見せ。廊下の窓が、雨で曇っている。',
+  7: '7月のネタ見せ。廊下は、並んでいるだけで汗が出る。',
+  8: '8月のネタ見せ。列の何組かは、賞レースの台本を握っている。',
+  9: '9月のネタ見せ。日焼けした顔と、していない顔が、列に混じっている。',
+  10: '10月のネタ見せ。クラス替えの掲示の前を通って、列に並ぶ。',
+  11: '11月のネタ見せ。列は、春の半分の長さになった。',
+  12: '12月のネタ見せ。廊下で吐く息が白い。',
+  1: '年明けのネタ見せ。これが、最後のネタ見せになる。',
+}
+export const queueHead = (s: GameState): string => QUEUE_HEAD[weekInfo(s.turn).month] ?? '今月もネタ見せの日。列はもう廊下に伸びている。'
+// 2時間前に並ぶのが何回目かで、灰原の返事が変わる
+const EARLY_REPLY = ['灰原（驚き）「早っ。私より先に来てるやん。鍵、まだ開いてへんで」', '灰原（笑い）「また一番か。鍵、あんたに預けたほうが早いな」', '灰原（考え中）「……私、あんたより先に来たこと、まだないわ」', '灰原（ふつう）「はいはい、鍵。開けといて」']
+// 「いつもどおり」と答えたときの灰原
+const AGAIN_REPLY = ['灰原（笑い）「はいはい、鍵。……もう、あんたが助手やり」', '灰原（ふつう）「6番目あたり、もうあんたの指定席やな」', '灰原（ふつう）「ギリギリも、毎月やったら“定刻”やな」', '灰原（考え中）「また後ろ。……辻堂さん、最近あんたの番で目ぇ覚ますようになったで」']
+
 export function applyQueue(s: GameState, c: number, rng: Rng): void {
   s.flags.queue_seen = true
+  if (c === 0) count(s, 'queue_early')
   s.queueChoice = (['early2', 'early1', 'late', 'last'] as const)[c]
   s.counters.queue_n = (s.counters.queue_n ?? 0) + 1
   s.counters.queue_last = c
@@ -72,8 +91,12 @@ export const STORIES: Record<string, StoryDef> = {
         'ナレーション：壇上に1期上の「助手先輩」が並ぶ。真ん中の先輩がマイクを持った。',
         '灰原（ふつう）「助手の灰原です。最初に言うときます」',
         '灰原（ふつう）「今はたくさんいるけど、マジで今、自分の両隣にいる人、いなくなるから」',
-        'ナレーション：講堂が静かになった。右隣の人と、少しだけ目が合った。',
+        `ナレーション：講堂が静かになった。${s.player.background === 'circle' ? '左隣' : '右隣'}の人と、少しだけ目が合った。`,
+        '鮫島（笑い）「鮫島や。……おらんようになる前に、同期のグループ作っとくわ」',
+        '灰原（ふつう）「2月に卒業大会“門出”がある。上位8組が決勝、優勝したら総代。1年は、そこから逆算し」',
+        ...(s.player.style === 'manzai' && s.player.background !== 'circle' ? ['ナレーション：2つ前の列で、ひとりだけメモを取っている男がいた。“逆算”に、線を2本引いている。'] : []),
         '灰原（笑い）「挨拶は夜でも“おはようございます”。授業の20分前におらんかったら遅刻。恋愛禁止」',
+        ...(s.player.style === 'conte' ? ['ナレーション：通路の向こうで、キャップを深くかぶった人の口が、少し開いて、閉じた。'] : []),
         '灰原（ふつう）「あと、出席は全部数えてます。足りん人は、どんだけおもろくても卒業させません。以上です」',
       ],
       choices: [{ reply: ohayoReply(s), label: '「おはようございます！」と声を張る', hint: '度胸＋' }, { reply: '灰原（ふつう）「そこの見回してる人。両隣の顔、今のうちに覚えとき」', label: '黙って周りを見回す', hint: '発想力＋' }],
@@ -134,7 +157,7 @@ export const STORIES: Record<string, StoryDef> = {
       title: 'コンビ名を決める',
       lines: [
         `ナレーション：${s.partner?.name}と、ファミレスでコンビ名を出し合う。お互い20案ずつ出して、かぶったのは1つだけ。`,
-        `${s.partner?.name}（怒り）「カタカナやろ」`,
+        `${s.partner?.name}（怒り）${pv(s.partner?.name, '「カタカナやろ」', '「カタカナでしょ」')}`,
         `${s.player.callName}（怒り）「ひらがなやろ」`,
         'ナレーション：そこから2時間揉めた。ドリンクバーは4周した。',
       ],
@@ -152,20 +175,20 @@ export const STORIES: Record<string, StoryDef> = {
       if (p.again !== undefined)
         return {
           title: 'ネタ見せの順番',
-          lines: ['ナレーション：今月もネタ見せの日。列はもう廊下に伸びている。'],
-          choices: [{ label: `いつもどおり、${QUEUE_LABEL[Number(p.again)]}`, hint: QUEUE_HINT[Number(p.again)] }, { label: '並び方を変える' }],
+          lines: [`ナレーション：${queueHead(s)}`],
+          choices: [{ reply: AGAIN_REPLY[Number(p.again)], label: `いつもどおり、${QUEUE_LABEL[Number(p.again)]}`, hint: QUEUE_HINT[Number(p.again)] }, { reply: '灰原（ふつう）「お、変えるん。ほな、今日はどこ並ぶ？」', label: '並び方を変える' }],
         }
       return {
         title: 'ネタ見せの順番',
         // 2回目からは1行だけ【読む量を減らす】
         lines: s.flags.queue_seen
-          ? ['ナレーション：今月もネタ見せの日。列はもう廊下に伸びている。']
+          ? [`ナレーション：${queueHead(s)}`]
           : [
               'ナレーション：ネタ見せは並んだ順。授業時間内に見てもらえるのは12組前後。',
               '灰原（ふつう）「後ろの方ほど、辻堂さんの機嫌が悪なるで。8組目くらいから“おもんない”の“お”しか言わへん」',
             ],
         choices: [
-          { reply: '灰原（驚き）「早っ。私より先に来てるやん。鍵、まだ開いてへんで」', label: QUEUE_LABEL[0], hint: QUEUE_HINT[0] },
+          { reply: EARLY_REPLY[Math.min(s.counters.queue_early ?? 0, EARLY_REPLY.length - 1)], label: QUEUE_LABEL[0], hint: QUEUE_HINT[0] },
           { reply: '灰原（ふつう）「1時間前は、だいたい6番目くらいやな」', label: QUEUE_LABEL[1], hint: QUEUE_HINT[1] },
           { reply: '灰原（ふつう）「ギリギリの人は、辻堂さんの“お”を聞くことになるで」', label: QUEUE_LABEL[2] },
           { reply: '灰原（考え中）「わざと後ろ？ ……辻堂さんが疲れて笑うの狙いか。たまに効くねん、それ」', label: QUEUE_LABEL[3], hint: QUEUE_HINT[3] },
@@ -239,6 +262,8 @@ export const STORIES: Record<string, StoryDef> = {
     resolve: (s, c, _r, p) => {
       if (c === 0 && s.money >= 2000) {
         s.money -= 2000
+        // 漫才の1回戦の受付で、隣の番号を貼っているのが御堂（その年にまだ見ていなければ、舞台の前に出す）
+        if (p.kind === 'contest_manzai') midoSeal(s)
         push(s, { type: 'stage', kind: p.kind as 'contest_conte' | 'contest_manzai' })
       }
     },
@@ -252,11 +277,19 @@ export const STORIES: Record<string, StoryDef> = {
         `ナレーション：財布の中は${yen(s.money)}。`,
         '灰原（ふつう）「行きのバスの席順な、秋のクラス替えと関係あるって噂。……噂やで。毎年当たってるけど」',
       ],
-      choices: [{ reply: '灰原（笑い）「バスの席、一番前だけはやめとき。講師の隣やで」', label: '払って行く', hint: '−40,000円', locked: s.money < 40000 ? 'お金が足りない' : undefined }, { reply: '灰原（ふつう）「4万あったら家賃やもんな。合宿のネタ、あとで動画見せたるわ」', label: 'お金がないので行かない' }],
+      choices: [
+        { reply: '灰原（笑い）「バスの席、一番前だけはやめとき。講師の隣やで」', label: '払って行く', hint: '−40,000円', locked: s.money < 40000 ? 'お金が足りない' : undefined },
+        // お金があるのに行かないときは、「お金がないので」とは言わない
+        s.money >= 40000
+          ? { reply: '灰原（考え中）「行かへんの。……まあ、去年も来んかった子が総代やったけどな。動画だけ、送っといたるわ」', label: '今年は行かない' }
+          : { reply: '灰原（ふつう）「4万あったら家賃やもんな。合宿のネタ、あとで動画見せたるわ」', label: 'お金がないので行かない' },
+      ],
     }),
     resolve: (s, c) => {
       if (c === 1 || s.money < 40000) {
-        s.weekLog.push('合宿に行かなかった。SNSに流れてくる合宿の写真を、バイト先の休憩室で見た。')
+        // 行かなかった夜。灰原の「動画見せたるわ」を、2日目の夜に受け取る
+        s.flags.gasshuku_pass = s.money >= 40000
+        story(s, 'gasshuku_rusu')
         return
       }
       s.money -= 40000
@@ -269,6 +302,42 @@ export const STORIES: Record<string, StoryDef> = {
           : '行きのバスは、名前もよく知らない同期ばかりの最後尾だった。',
       )
       story(s, 'gasshuku_dame')
+    },
+  },
+  // 合宿に行かなかった（行けなかった）周の、2日目の夜。灰原から動画が届く。止められているのは、その年のライバル
+  gasshuku_rusu: {
+    view: (s) => {
+      const mido = rivalOf(s) === 'mido'
+      const rival = mido ? '御堂' : '真壁'
+      const baito = (s.counters.baito ?? 0) > 0
+      return {
+        title: '合宿に行かなかった夜',
+        place: baito ? 'baito' : 'heya',
+        lines: [
+          `ナレーション：合宿2日目の夜。${baito ? 'バイト先の休憩室' : '部屋'}で、スマホが震えた。灰原から、動画が届いている。`,
+          'ナレーション：大広間に座布団。ツカミの途中で、辻堂が手を上げた。',
+          '辻堂（怒り）「……やめ。もうええ。合宿に何しに来たんや」',
+          mido ? 'ナレーション：止められているのは、御堂のコンビだった。あの御堂が、口を開けたまま立っている。' : 'ナレーション：止められているのは、真壁のコンビだった。真壁は、キャップのつばを下げただけだった。',
+          s.flags.gasshuku_pass
+            ? 'ナレーション：動画の下に、灰原からメッセージ。「来てたら、あんたらも言われてたで。浮いた4万、何に使うん」'
+            : 'ナレーション：動画の下に、灰原からメッセージ。「来てたら、あんたらも言われてたで。4万浮いたな」',
+          s.flags.gasshuku_pass ? `${me(s)}（考え中）「……4万で、これ言われに行くんか。……行ったらよかったかな」` : `${me(s)}（考え中）「……4万払てでも、言われたかったわ」`,
+        ],
+        choices: [
+          { reply: 'ナレーション：動画を、辻堂が手を上げる2秒前で止めた。そこから自分たちのツカミを、頭から書き直した。', label: baito ? '休憩のあいだに、ツカミを書き直す' : '寝る前に、ツカミを書き直す', hint: 'ネタの完成度＋' },
+          {
+            reply: mido
+              ? ['ナレーション：返事はすぐ来た。「一晩で頭から書き直してきよった。辻堂さん、“昨日よりマシや”やて」', 'ナレーション：続けて、もう1通。「あんたも、うかうかしてられへんで」']
+              : ['ナレーション：返事はすぐ来た。「朝まで廊下で、黙って振り向く練習してたわ」', 'ナレーション：続けて、もう1通。「辻堂さん、最終発表で笑ろてもうて、悔しそうやった」'],
+            label: `「${rival}、どうなりました」と返信する`,
+            hint: 'ライバルとの仲＋',
+          },
+        ],
+      }
+    },
+    resolve: (s, c) => {
+      if (c === 0) s.neta.polish = clamp(s.neta.polish + 6)
+      else tie(s, rivalOf(s), 5)
     },
   },
   // 合宿2日目の中間発表で止められ、その夜に直して、最終日にもう一度やる【合宿の山場】
@@ -342,7 +411,7 @@ export const STORIES: Record<string, StoryDef> = {
     view: () => ({
       title: '卒業公演のオーディション',
       lines: ['ナレーション：3月の卒業公演の演目決め。ネタ、ダンス、芝居、そして「その他大勢」。全員がどこかに1回は出る。', '三宅（笑い）「カンフー演舞の枠もあるで！ 去年は希望者ゼロやったけど」'],
-      choices: [{ reply: '三宅（笑い）「ネタ枠は倍率高いで！ そのぶん燃えるやろ」', label: 'ネタ枠を狙う', hint: '度胸＋' }, { reply: '三宅（爆笑）「ダンス！ 筋肉痛で漫才のテンポ変わっても知らんで！」', label: 'ダンス枠', hint: '表現力＋・体力−' }, { reply: '三宅（笑い）「芝居枠は岸辺が仕切るで。泣かされる覚悟しとき」', label: '芝居枠', hint: '表現力＋' }, { reply: '三宅（爆笑）「その他大勢、毎年いちばん目立つやつが出るねん。なんでやろな」', label: 'その他大勢でいい', hint: '体調＋' }],
+      choices: [{ reply: '三宅（笑い）「ネタ枠は倍率高いで！ そのぶん燃えるやろ」', label: 'ネタ枠を狙う', hint: '度胸＋' }, { reply: '三宅（爆笑）「ダンス！ 筋肉痛で漫才のテンポ変わっても知らんで！」', label: 'ダンス枠', hint: '表現力＋・体調−' }, { reply: '三宅（笑い）「芝居枠は岸辺が仕切るで。泣かされる覚悟しとき」', label: '芝居枠', hint: '表現力＋' }, { reply: '三宅（爆笑）「その他大勢、毎年いちばん目立つやつが出るねん。なんでやろな」', label: 'その他大勢でいい', hint: '体調＋' }],
     }),
     resolve: (s, c) => {
       if (c === 0) gain(s, 'guts', 3)
@@ -382,14 +451,27 @@ export const STORIES: Record<string, StoryDef> = {
   park: {
     view: (s) => ({
       title: '夜の公園',
-      lines: [
-        `ナレーション：深夜の公園で${s.partner?.name ?? '一人'}とネタ合わせ。人の気配がしたら「ちょっと止めよか」。`,
-        'ナレーション：懐中電灯の光。',
-        '警察官（ふつう）「こんな時間に、何してるの？」',
-      ],
-      choices: [{ reply: '警察官（考え中）「芸人さん……。今の、どのへんが面白いところ？」', label: '「芸人です。ネタ合わせしてました」', hint: '度胸＋' }, { reply: '警察官（笑い）「落ち着いて。……今の噛み方は、ちょっと面白かった」', label: '一から説明しようとして噛む', hint: '対応力＋' }],
+      // 2回目からは、警察官のほうが覚えている
+      lines: (s.counters.park ?? 0) > 0
+        ? [`ナレーション：深夜の公園で${s.partner?.name ?? '一人'}とネタ合わせ。また、懐中電灯の光。`, '警察官（笑い）「……ああ、芸人さん。この前の」']
+        : [
+            `ナレーション：深夜の公園で${s.partner?.name ?? '一人'}とネタ合わせ。人の気配がしたら「ちょっと止めよか」。`,
+            'ナレーション：懐中電灯の光。',
+            '警察官（ふつう）「こんな時間に、何してるの？」',
+          ],
+      choices:
+        (s.counters.park ?? 0) > 0
+          ? [
+              { reply: '警察官（考え中）「今日のは、どのへんが面白いところ？ ……この前より、長く聞いてたんだけど」', label: '「今日もネタ合わせです」', hint: '度胸＋' },
+              { reply: '警察官（笑い）「うん、噛まなかった。……噛んだときのほうが、面白かったな」', label: '今日こそ噛まずに説明する', hint: '対応力＋' },
+            ]
+          : [{ reply: '警察官（考え中）「芸人さん……。今の、どのへんが面白いところ？」', label: '「芸人です。ネタ合わせしてました」', hint: '度胸＋' }, { reply: '警察官（笑い）「落ち着いて。……今の噛み方は、ちょっと面白かった」', label: '一から説明しようとして噛む', hint: '対応力＋' }],
     }),
-    resolve: (s, c) => (c === 0 ? gain(s, 'guts', 2) : gain(s, 'adlib', 2)),
+    resolve: (s, c) => {
+      count(s, 'park')
+      if (c === 0) gain(s, 'guts', 2)
+      else gain(s, 'adlib', 2)
+    },
   },
   late_partner: {
     view: (s) => ({
@@ -397,10 +479,13 @@ export const STORIES: Record<string, StoryDef> = {
       lines: [
         `ナレーション：ネタ合わせの約束の時間を過ぎても、${s.partner?.name}が来ない。待つ間にカレーを作った。`,
         'ナレーション：5時間後、現れた。カレーを一口食べた。',
-        `${s.partner?.name}（ふつう）「……ちょっと辛すぎますね」`,
-        `${s.partner?.name}（笑い）「じゃ、帰りますか！」`,
+        `${s.partner?.name}（ふつう）${pv(s.partner?.name, '「……ちょっと辛すぎるな」', '「……少し、辛すぎるわね」')}`,
+        `${s.partner?.name}（笑い）${pv(s.partner?.name, '「ほな、帰るわ！」', '「じゃあ、帰るわね」', '「ほな帰るわ！」')}`,
       ],
-      choices: [{ reply: `${s.partner?.name}（笑い）「カレー、次は甘口でお願いします」`, label: '笑って許す', hint: '関係値＋・やる気−' }, { reply: `${s.partner?.name}（驚き）「……そんな怒る？ ……ごめん。次から30分前に来る」`, label: '本気で怒る', hint: '関係値−' }],
+      choices: [
+        { reply: `${s.partner?.name}（笑い）${pv(s.partner?.name, '「カレー、次は甘口で頼むわ」', '「カレー、次は甘口でお願いね」')}`, label: '笑って許す', hint: '関係値＋・やる気−' },
+        { reply: `${s.partner?.name}（驚き）${pv(s.partner?.name, '「……そんな怒る？ ……ごめん。次から30分前に来る」', '「……そんなに怒る？ ……ごめんなさい。次から30分前に来るわ」', '「……そんな怒る？ ……ごめん次から30分前に来る」')}`, label: '本気で怒る', hint: '関係値−' },
+      ],
     }),
     resolve: (s, c) => {
       if (!s.partner) return
@@ -601,7 +686,7 @@ export const STORIES: Record<string, StoryDef> = {
   naitei: {
     view: (s) => ({
       title: '相方の内定',
-      lines: [`${s.partner?.name}（落ち込み）「広告会社の人事から、電話あってん。“入社の意思、年内に聞かせてほしい”って」`, `${s.partner?.name}（考え中）「研修のメール、見てたやろ。……ずっと、返事を先延ばしにしててん」`, 'ナレーション：大学お笑い出身あるある。卒業とともに、みんな就職していく。'],
+      lines: [`${s.partner?.name}（落ち込み）「広告会社の人事から、電話あってん。“入社の意思、年内に聞かせてほしい”って」`, `${s.partner?.name}（考え中）「研修のメール、見てたやろ。……ずっと、返事を先延ばしにしててん」`, 'ナレーション：大学お笑い出身あるある。卒業とともに、みんな就職していく。', `${s.partner?.name}（考え中）「4年やって、学生の準決勝や。……あと何年やったら、決勝なんやろな」`, `${s.player.callName}（ふつう）「辻堂さんの計算やと、もう9年やってるらしいで」`, `${s.partner?.name}（笑い）「……ほな、あと1年で10年か。キリええな」`],
       choices: [{ reply: `${s.partner?.name}（考え中）「……1年だけ、待ってもらえるか聞いてみる」`, label: '説得する', hint: '関係値しだい' }, { reply: `${s.partner?.name}（照れ）「ごめん。……テレビで見たら、会社のみんなに自慢するわ」`, label: '背中を押して、新しい相方を探す', hint: s.classRank === 'none' ? '組み直し' : '梅組からやり直し' }],
     }),
     resolve: (s, c, rng) => {
@@ -676,7 +761,7 @@ export const STORIES: Record<string, StoryDef> = {
 
 }
 
-Object.assign(STORIES, DEV_STORIES, YEAR_STORIES, PARTNER_STORIES, RIVAL_STORIES, SENPAI_STORIES, CAREER_STORIES)
+Object.assign(STORIES, DEV_STORIES, YEAR_STORIES, PARTNER_STORIES, RIVAL_STORIES, KADODE_STORIES, SENPAI_STORIES, CAREER_STORIES)
 
 export function storyView(s: GameState, key: string, params: Record<string, string | number> = {}): StoryView {
   const view = STORIES[key].view(s, params)

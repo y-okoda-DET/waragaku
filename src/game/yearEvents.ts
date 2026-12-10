@@ -1,10 +1,10 @@
 import { affinity, classmatesOf, tie } from './bonds'
 import { PARTNER_CANDIDATES } from './data/people'
-import { clamp, count, gain, has, kk, push, story } from './core'
+import { clamp, count, gain, has, kk, push, pv, story } from './core'
 import type { StoryDef } from './events'
 import { KODAWARI, KODAWARI_KEYS, recall } from './kodawari'
 import { makePartner, nextPartnerBase } from './partner'
-import { scriptOf } from './partnerLines'
+import { bitOf, flubLines, partnerNo, scriptOf } from './partnerLines'
 import { gradLines, gradPartnerLine } from './careers'
 import type { GameState, Kodawari } from './types'
 
@@ -32,7 +32,11 @@ const SAKURA_DECLINED = {
 // 卒業式で左隣にいる同期。いちばん仲のいい同期（相方以外）
 function leftNeighbor(s: GameState): string | undefined {
   const names: Record<string, string> = { mukai: '向井', dojima: '堂島', kishibe: '岸辺', hayase: '早瀬', mido: '御堂', makabe: '真壁' }
-  const best = classmatesOf(s).sort((a, b) => affinity(s, b) - affinity(s, a))[0]
+  // ピンを選んで別れた元の相方は、別の列にいる（右隣の文で触れる）ので、左隣には数えない
+  const ex = PARTNER_NAMES[(s.counters.pin_ex ?? 0) - 1]
+  const best = classmatesOf(s)
+    .filter((id) => names[id] !== ex)
+    .sort((a, b) => affinity(s, b) - affinity(s, a))[0]
   return best && affinity(s, best) >= 35 ? names[best] : undefined
 }
 
@@ -44,6 +48,24 @@ const PARTNER_STAY: Record<string, string> = {
   早瀬: '早瀬は親に言った。「もう1年だけ、壁越しにネタ合わせさせてくれ」',
   佐倉: '佐倉は内定を断った。人事の人に「もったいない」と言われた。「知ってる」と思った。',
 }
+
+// 関係が悪くないのに、こちらから「ピンでやってみたい」と切り出したときの、相方ごとの別れ（次の日）
+const PARTNER_PART: Record<string, (me: string) => string[]> = {
+  向井: (me) => ['ナレーション：次の日。向井は、広げた予定表をたたんだ。', '向井（笑い）「……分かった。ほな相方は、連絡先の上から順に当たるわ。いま612人おる」', `${me}（笑い）「あ行で決まるやろ、それ」`],
+  堂島: () => ['ナレーション：次の日。堂島は、ネタ帳を1冊置いていった。表紙に「ピン用。使わんでもええ」と書いてあった。'],
+  岸辺: () => ['ナレーション：次の日。岸辺は、舞台の上と同じ角度で一礼した。', '岸辺（笑い）「……ひとり芝居は難しいわよ。木の役もいないんだから。観に行くわ」'],
+  早瀬: () => ['ナレーション：その夜、壁は鳴らなかった。朝、ドアの前に、早瀬の字のニュース原稿が3本置いてあった。', 'ナレーション：いちばん上に、「ピン用。ゆっくり読むこと」と書いてあった。'],
+  佐倉: (me) => ['ナレーション：次の日。佐倉は、ドリンクバーのグラスを2つ持って戻ってきた。', '佐倉（笑い）「……知ってた。何年も隣におったら、分かるわ」', `${me}（照れ）「……言うてくれや」`],
+}
+// 卒業式。ピンを選んだあとも学院に残った元の相方は、2つ向こうの列にいる
+const PARTNER_APART: Record<string, string> = {
+  向井: '向井が同期と笑っている。目が合うと、スマホを振ってきた。連絡先は、まだ増えているらしい。',
+  堂島: '堂島がネタ帳に何か書いている。目が合うと、ペンを持った手を小さく上げた。',
+  岸辺: '岸辺が背筋を伸ばして座っている。目が合うと、舞台の上と同じ角度で会釈した。',
+  早瀬: '早瀬が隣の同期に早口で何か話している。目が合うと、口の動きだけがゆっくりになった。',
+  佐倉: '佐倉がこっちを見ていた。目が合うと、口の形だけで「10年」と言った。',
+}
+const PARTNER_NAMES = ['向井', '堂島', '岸辺', '早瀬', '佐倉']
 
 // 面談で答えたあとの辻堂の返し
 const MENDAN_REPLY: Record<Kodawari, string[]> = {
@@ -136,7 +158,8 @@ export const YEAR_STORIES: Record<string, StoryDef> = {
       title: '仕切っていた同期',
       place: 'rouka',
       lines: [
-        'ナレーション：入学してすぐ、同期LINEを作り、最初の飲み会を仕切っていたのは鮫島だった。',
+        'ナレーション：入学式で隣にいた鮫島は、その日のうちに同期のグループを作り、最初の飲み会も仕切っていた。',
+        'ナレーション：「300人全員で、卒業しよな」。乾杯のとき、鮫島はそう言っていた。',
         'ナレーション：5月の終わりから、鮫島は急に静かになった。授業でも一番後ろに座るようになった。',
         'ナレーション：6月。ネタ見せの名簿から、鮫島の名前が消えた。同期LINEの管理人が、知らない名前に変わっていた。',
         '灰原（ふつう）「ああいう子が、一番早い。毎年そう」',
@@ -323,14 +346,14 @@ export const YEAR_STORIES: Record<string, StoryDef> = {
       place: 'kyoushitsu',
       lines: [
         'ナレーション：学園祭。教室は模擬店に、ホールは特設ステージになった。',
-        `${pn(s)}（笑い）「たこ焼きの店、人手足りてへんらしいで。ステージの大喜利も、まだ枠空いてるって」`,
+        `${pn(s)}（笑い）${pv(s.partner?.name, '「たこ焼きの店、人手足りてへんらしいで。ステージの大喜利も、まだ枠空いてるって」', '「たこ焼きの店、人手が足りないんですって。大喜利も、まだ枠が空いてるそうよ」', '「たこ焼きの店人手足りてへんらしいでステージの大喜利もまだ枠空いてるって」')}`,
         'ナレーション：大喜利のお題が貼り出されている。「こんな養成所は嫌だ」。',
         `${me(s)}（考え中）「……入学式で“両隣いなくなる”って言われる」`,
-        `${pn(s)}（ふつう）「それ、ほんまのことや」`,
+        `${pn(s)}（ふつう）${pv(s.partner?.name, '「それ、ほんまのことや」', '「それは、本当のことね」')}`,
       ],
       choices: [
-        { reply: `${pn(s)}（笑い）「うまいやん！ 将来、たこ焼き屋で食っていけるで」`, label: 'たこ焼きを焼く', hint: 'お金＋' },
-        { reply: `${pn(s)}（爆笑）「今の答え、客席の講師が一番笑ってたで」`, label: '大喜利のステージに出る', hint: '対応力＋・ファン＋' },
+        { reply: `${pn(s)}（笑い）${pv(s.partner?.name, '「うまいやん！ 将来、たこ焼き屋で食っていけるで」', '「うまいじゃない。たこ焼き屋で食べていけるわ」')}`, label: 'たこ焼きを焼く', hint: 'お金＋' },
+        { reply: `${pn(s)}（爆笑）${pv(s.partner?.name, '「今の答え、客席の講師が一番笑ってたで」', '「今の答え、客席の講師がいちばん笑ってたわよ」')}`, label: '大喜利のステージに出る', hint: '対応力＋・ファン＋' },
       ],
     }),
     resolve: (s, c) => {
@@ -414,7 +437,11 @@ export const YEAR_STORIES: Record<string, StoryDef> = {
           place: 'gakuya',
           lines: [
             'ナレーション：楽屋。大河内が、黄ばんだ台本を差し出した。',
-            '大河内（ふつう）「これ、お前らにやる。俺がやったら18年前から一回もスベってへん鉄板や。もう俺はやらん」',
+            // 飲みの席で「まだや」と台本を返された周は、その続きとして渡す
+            s.flags.retry_ookouchi && !has(s, 'mitomesase')
+              ? '大河内（ふつう）「お前のはまだや。……せやから、こっちを先に持っとけ。18年、一回もスベってへん鉄板や。もう俺はやらん」'
+              : '大河内（ふつう）「これ、お前らにやる。俺がやったら18年前から一回もスベってへん鉄板や。もう俺はやらん」',
+            'ナレーション：台本の1行目は、「どうも。圏外からやって来ました」だった。',
             `${m}（驚き）「……ええんですか」`,
             '大河内（笑い）「東西でも門出でも使え。ただ、ガラケーのくだりだけは直せよ」',
             ...recall(s),
@@ -504,7 +531,7 @@ export const YEAR_STORIES: Record<string, StoryDef> = {
       place: 'butai',
       lines: [
         'ナレーション：12月、年忘れの特別ほやほや。ネタの真ん中、いちばんの見せ場の手前。',
-        ...(scriptOf(s)?.flub(me(s)) ?? []),
+        ...flubLines(s),
         `ナレーション：${pn(s)}の口が止まった。セリフが飛んだ。`,
         'ナレーション：1秒、2秒、3秒。客席の空気が、すっと冷えていくのがわかる。',
         `${pn(s)}（驚き）「……」`,
@@ -521,11 +548,19 @@ export const YEAR_STORIES: Record<string, StoryDef> = {
       if (c === 3 && s.partner) s.partner.bond = clamp(s.partner.bond - 5)
       s.flags.jiko_saved = saved
       count(s, 'jiko')
+      // 誰と飛んだかを覚えておく（門出の前の晩の「最後の通し」で、同じ相方のときだけ「12月はここで止まった」と言える）
+      s.counters.jiko_partner = partnerNo(s)
+      const bit = bitOf(s)
       if (saved) {
         s.fans += 3
         gain(s, c === 0 ? 'adlib' : 'guts', 3)
-        s.weekLog.push(c === 0 ? 'とっさのツッコミで、いちばん大きい笑いが起きた。' : c === 1 ? '「もう一回」で客席がどっと沸いた。事故が見せ場になった。' : '客席が爆発した。相方だけが、笑っていなかった。')
-      } else s.weekLog.push('そのまま最後までネタをやった。拍手は、まばらだった。')
+        // アドリブで拾えたときは、拾った一言そのものを見せる
+        if (c === 0 && bit) s.weekLog.push(...bit.pickup(me(s)))
+        s.weekLog.push(c === 0 ? 'とっさの一言で、今日いちばん大きい笑いが起きた。' : c === 1 ? '「もう一回」で客席がどっと沸いた。事故が見せ場になった。' : '客席が爆発した。相方だけが、笑っていなかった。')
+      } else {
+        if (c === 0 && bit) s.weekLog.push(bit.miss(me(s)), '誰も笑わなかった。')
+        s.weekLog.push('そのまま最後までネタをやった。拍手は、まばらだった。')
+      }
       story(s, 'jiko_yoru')
     },
   },
@@ -615,7 +650,7 @@ export const YEAR_STORIES: Record<string, StoryDef> = {
         `${me(s)}（考え中）「8年……」`,
       ],
       choices: [
-        { reply: 'ナレーション：「辞める理由が、ネタにならなかったからです」。王者は少しも笑わずに言った。', label: '「なんで辞めなかったんですか」と聞く', hint: 'やる気＋' },
+        { reply: ['ナレーション：「辞めなかった、というより、辞め方を調べる暇がなかったんです」', 'ナレーション：「毎月、ネタ見せがあったので」。王者は少しも笑わずに言った。'], label: '「なんで辞めなかったんですか」と聞く', hint: 'やる気＋' },
         { reply: 'ナレーション：書き写してみると、ボケは思ったより少なかった。', label: '王者のネタの構成を書き写す', hint: 'ワード力＋・発想力＋' },
         { reply: 'ナレーション：「待ってます。8年は長いですよ」。教室が少しだけ笑った。', label: '「8年後、ここに凱旋しに来ます」と宣言する', hint: '度胸＋' },
       ],
@@ -695,7 +730,7 @@ export const YEAR_STORIES: Record<string, StoryDef> = {
             ]
           : [
               { reply: `${p.name}（爆笑）${kk(p.name, '「全部や！ 全部落ちても、全部出る！」', '「全部よ！ 全部落ちても、全部出る！」')}`, label: '「全部出よう」', hint: '関係値＋' },
-              { reply: `${p.name}（驚き）「……そうか。……ちょっと、考えさせて」`, label: '「ピンでやってみたい」と切り出す' },
+              { reply: `${p.name}（驚き）${kk(p.name, '「……そうか。……ちょっと、考えさせて」', '「……そう。……少し、考えさせて」')}`, label: '「ピンでやってみたい」と切り出す' },
             ],
       }
     },
@@ -714,6 +749,11 @@ export const YEAR_STORIES: Record<string, StoryDef> = {
       if (leaving && c === 0) s.weekLog.push(`${p.name}の気持ちは変わらなかった。「${(p.name === '佐倉' && s.flags.naitei_declined ? SAKURA_DECLINED.leave : LEAVE_REASON[p.name])?.why ?? '辞める'}」と決めていた。`)
       const pin = leaving ? c === 2 || (c === 0 && rng.chance(0.5)) : true
       if (pin) {
+        // こちらから切り出したとき（相方は辞めない）は、相方ごとの別れを見せ、卒業式でも別の列にいる
+        if (!leaving) {
+          s.weekLog.push(...(PARTNER_PART[p.name]?.(me(s)) ?? []))
+          s.counters.pin_ex = partnerNo(s)
+        }
         s.flags.pin = true
         s.partner = null
         s.comboName = s.player.name
@@ -763,7 +803,10 @@ export const YEAR_STORIES: Record<string, StoryDef> = {
           ...gradLines(s),
           p
             ? `ナレーション：右隣には${p.name}が座っていた。${s.flags.reform ? '組み直して、まだひと月。' : s.flags.mid_reform ? '途中から組んで、ここまで一緒に来た。' : (gradPartnerLine(s) ?? '4月の相方見つけ会から、ずっと隣にいた。')}`
-            : 'ナレーション：右隣の席は、空いていた。ピンで残ることを選んだ。',
+            : PARTNER_APART[PARTNER_NAMES[(s.counters.pin_ex ?? 0) - 1]]
+              ? 'ナレーション：右隣の席には、誰も座らなかった。ピンで残ることを選んだ。'
+              : 'ナレーション：右隣の席は、空いていた。ピンで残ることを選んだ。',
+          ...(!p && PARTNER_APART[PARTNER_NAMES[(s.counters.pin_ex ?? 0) - 1]] ? [`ナレーション：2つ向こうの列で、${PARTNER_APART[PARTNER_NAMES[(s.counters.pin_ex ?? 0) - 1]]}`] : []),
           ...(p ? [scriptOf(s)?.grad ?? `${p.name}（笑い）「なんや、じろじろ見て」`] : []),
           left ? `ナレーション：左隣には${left}。最後まで、ここに残った。` : 'ナレーション：左隣も、空いていた。',
           s.flags.audition_3 && !s.flags.kyusai_done ? 'ナレーション：卒業公演「巣立ち」では、その他大勢として舞台の端で踊った。' : s.flags.kyusai_done ? 'ナレーション：卒業公演「巣立ち」は、照明の卓の横から観た。客席の笑いが、袖まで届いていた。' : 'ナレーション：卒業公演「巣立ち」。バトルではない。思い出という感じだった。',
@@ -778,6 +821,12 @@ export const YEAR_STORIES: Record<string, StoryDef> = {
               ]
             : []),
           ...(s.kodawari ? [`ナレーション：「${KODAWARI[s.kodawari].label}」。面談でそう言ってから、10か月がたった。`] : []),
+          'ナレーション：スマホに、メッセージが1件だけ来ていた。鮫島からだ。「卒業おめでとう。両隣、おるか」',
+          'ナレーション：講堂の出口に、辻堂が立っていた。前を通ると、こっちを見た。',
+          '辻堂（ふつう）「おもんない」',
+          `${me(s)}（驚き）「……まだ何も言うてません」`,
+          '辻堂（笑い）「……次」',
+          'ナレーション：辻堂が、あごで出口の向こうを指した。次の舞台へ行け、ということらしい。',
           'ナレーション：所属説明会。4月から、大笑興業の芸人になる。',
         ],
         choices: [],

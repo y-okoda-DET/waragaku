@@ -78,6 +78,8 @@ export function story(state: GameState, key: string, params?: Record<string, str
 
 // 相方の共通セリフは関西弁で書いてある。標準語で一人称「わたし」の岸辺のときだけ、標準語の言い方に差し替える
 export const kk = (name: string | undefined, kansai: string, std: string): string => (name === '岸辺' ? std : kansai)
+// 早瀬（早口で読点が少ない）の言い方も分けたいときに使う。早瀬の分がなければ関西弁のまま
+export const pv = (name: string | undefined, kansai: string, kishibe: string, hayase?: string): string => (name === '岸辺' ? kishibe : name === '早瀬' && hayase ? hayase : kansai)
 
 // 呼ばれ方に「くん」「ちゃん」などがもう付いているときは、敬称を重ねない（「ヤマちゃんくん」にしない）
 export const honor = (call: string, suffix: string): string => (/(くん|君|ちゃん|さん|様|氏|たん)$/.test(call) ? call : call + suffix)

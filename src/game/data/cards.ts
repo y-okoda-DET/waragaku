@@ -42,7 +42,7 @@ export const CARDS: Card[] = [
   { id: 'o_meta', name: 'メタなオチ', slot: 'ochi', power: 12, style: 'both', tags: ['niche'] },
   { id: 'o_taiatari', name: '体を張って終わる', slot: 'ochi', power: 11, style: 'both', tags: ['body'] },
   { id: 'o_kanzen', name: '全部つながるオチ', slot: 'ochi', power: 16, style: 'both', tags: ['word'] },
-  { id: 'o_shitsurei', name: '「失礼しました」で去る', slot: 'ochi', power: 7, style: 'conte' },
+  { id: 'o_shitsurei', name: '『失礼しました』で去る', slot: 'ochi', power: 7, style: 'conte' },
   { id: 'o_hashiru', name: '走って逃げる', slot: 'ochi', power: 8, style: 'conte', tags: ['body'] },
   { id: 'o_kimetsukkomi', name: '決めツッコミ', slot: 'ochi', power: 10, style: 'manzai', tags: ['word'] },
   { id: 'o_saisho', name: '最初のボケに戻る', slot: 'ochi', power: 11, style: 'both' },
