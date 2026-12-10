@@ -24,7 +24,8 @@ export function removeSkill(state: GameState, skill: string, log: string): void 
 // 能力の伸びの倍率。バランス調整用（scripts/balance.ts で探る）
 // action：昼夜の行動、event：決まった行事の選択肢、bond：人間関係の発展イベント、stage：舞台
 // 自分で選んだ行動で伸びるほど、遊び方で差がつく
-export const TUNING = { action: 0.85, event: 1, bond: 1, stage: 1 }
+// growth：経歴の「伸びしろ」1つぶんの倍率の上乗せ（高校卒業は伸びしろ2）
+export const TUNING = { action: 0.8, event: 1, bond: 1, stage: 1, growth: 0.18 }
 
 let gainScale = 1
 export function withGainScale<T>(k: number, f: () => T): T {
@@ -54,8 +55,9 @@ export function gain(state: GameState, key: StatKey, base: number): number {
   if (key === 'expr' && has(state, 'gekidan')) amount *= 1.3
   if (key === 'idea' && has(state, 'kansatsu')) amount *= 1.3
   if (before >= 70) amount *= 0.5
+  // 経歴の伸びしろは倍率で効かせる（一律の足し算だと、舞台に立つだけの＋0.1まで＋0.7になり、何を選んでも同じだけ伸びてしまう）
   const growth = BACKGROUND_BY_ID[state.player.background]?.growth ?? 0
-  amount += growth * 0.3
+  amount *= 1 + growth * TUNING.growth
   state.stats[key] = clamp(Math.round((before + amount) * 10) / 10)
   gainWatch.on?.(key, state.stats[key] - before)
   return state.stats[key] - before

@@ -19,6 +19,9 @@ export interface Album {
   careerPicks: string[]
   // 同じ卒業を二度数えないための印（新しい順に少しだけ持つ）
   keys: string[]
+  // 最後の卒業で新しく増えたもの（結果画面を開き直しても同じ行を出すため）
+  lastKey?: string
+  lastFresh?: string[]
 }
 
 export const ROUTES = ['総代ルート', 'テレビルート', '秘蔵っ子ルート', 'SNSルート', '地道ルート（つぼみ組入り）', '地道ルート']
@@ -52,10 +55,31 @@ export const KIND_ORDER: { kind: SkillKind; label: string }[] = [
 const KEY = 'lough-academy-album-v1'
 const empty = (): Album => ({ runs: 0, skills: [], routes: [], rivals: [], careers: [], careerPicks: [], keys: [] })
 
+// 保存された中身を確かめて、欠けや形の違いを空で補う（壊れた記録でアルバムや結果画面が落ちないように）
+export function sanitizeAlbum(raw: unknown): Album {
+  const a = empty()
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return a
+  const r = raw as Record<string, unknown>
+  const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [])
+  const num = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) ? v : undefined)
+  a.runs = Math.max(0, Math.floor(num(r.runs) ?? 0))
+  if (typeof r.bestRank === 'string' && RANKS.some(([, x]) => x === r.bestRank)) a.bestRank = r.bestRank
+  a.bestScore = num(r.bestScore)
+  a.bestGrad = num(r.bestGrad)
+  if (a.bestScore === undefined) delete a.bestScore
+  if (a.bestGrad === undefined) delete a.bestGrad
+  for (const k of ['skills', 'routes', 'rivals', 'careers', 'careerPicks', 'keys'] as const) a[k] = strings(r[k])
+  if (typeof r.lastKey === 'string') {
+    a.lastKey = r.lastKey
+    a.lastFresh = strings(r.lastFresh)
+  }
+  return a
+}
+
 export function loadAlbum(): Album {
   try {
     const raw = localStorage.getItem(KEY)
-    return raw ? { ...empty(), ...(JSON.parse(raw) as Partial<Album>) } : empty()
+    return raw ? sanitizeAlbum(JSON.parse(raw)) : empty()
   } catch {
     return empty()
   }
@@ -82,12 +106,11 @@ export function runEntries(s: GameState) {
 }
 
 // 卒業を書き込む。新しく増えたものを返す（もう書いた卒業なら何も足さない）
-const recorded = new Map<string, string[]>()
 export function recordRun(s: GameState): { album: Album; fresh: string[] } {
   const a = loadAlbum()
   const e = runEntries(s)
-  // 画面を開き直しても、この起動中に書いたぶんは同じものを返す
-  if (a.keys.includes(e.key)) return { album: a, fresh: recorded.get(e.key) ?? [] }
+  // 画面を開き直しても（リロードしても）、最後の卒業で増えたものは同じ行を返す
+  if (a.keys.includes(e.key)) return { album: a, fresh: a.lastKey === e.key ? (a.lastFresh ?? []) : [] }
   const fresh: string[] = []
   const add = (list: string[], v: string, label: string) => {
     if (list.includes(v)) return
@@ -114,10 +137,11 @@ export function recordRun(s: GameState): { album: Album; fresh: string[] } {
   if (newSkills.length) fresh.push(`特殊能力：${newSkills.map((id) => SKILLS.find((x) => x.id === id)?.name).join('、')}`)
   a.runs += 1
   a.keys = [e.key, ...a.keys].slice(0, 20)
-  saveAlbum(a)
   // 卒業するたびに、次の経歴で入学できるようになる
   const opened = !MOCK_ALL_OPEN && CAREERS[a.runs] ? [`新しいキャラクター「${careerLabel(CAREERS[a.runs].id)}」で入学できるようになった`] : []
   const shown = [...(a.runs === 1 ? ['はじめての卒業。この1年を、卒業アルバムに残した'] : fresh), ...opened]
-  recorded.set(e.key, shown)
+  a.lastKey = e.key
+  a.lastFresh = shown
+  saveAlbum(a)
   return { album: a, fresh: shown }
 }

@@ -270,13 +270,48 @@ export const AUDIENCE_TASTE: Record<Audience, { lean: Lean; label: string }> = {
   general: { lean: 'oudou', label: '一般のお客さん。わかりやすい笑いが好き' },
 }
 
-// 芸風と客層の両方に合えばドッ、片方ならクスッ、平凡なら必ずシーン
+// 客に合わせたボケ（自分の芸風ではないほう）でドッを出すのに要る対応力。舞台が大きいほど高い
+// 授業・寄席・合宿35、賞レース・三校45、東西・門出予選55、門出決勝60
+export function adlibLine(kind: StageKind): number {
+  if (kind === 'grad_final') return 60
+  if (STAGES[kind].big) return 55
+  if (STAGES[kind].audience === 'judge' || kind === 'sankou') return 45
+  return 35
+}
+
+// 芸風と客層の両方に合えばドッ、片方ならクスッ、平凡なら必ずシーン。
+// 芸風と客の好みが違う日でも、対応力が線を越えていれば、客に合わせたボケでドッが出る
 export function gradeWord(state: GameState, kind: StageKind, flavor: Lean | 'flat'): ShowcaseGrade {
   if (flavor === 'flat') return 'miss'
   const mine = flavor === playerLean(state)
   const crowd = flavor === AUDIENCE_TASTE[STAGES[kind].audience].lean
   if (mine && crowd) return 'great'
+  if (crowd && state.stats.adlib >= adlibLine(kind)) return 'great'
   return mine || crowd ? 'good' : 'miss'
+}
+
+// 3択（漫才のボケ、コントの入り）で、この舞台はドッが出せるか。balance.ts も同じ上限で数える
+export function canGreatWord(state: GameState, kind: StageKind): boolean {
+  return playerLean(state) === AUDIENCE_TASTE[STAGES[kind].audience].lean || state.stats.adlib >= adlibLine(kind)
+}
+
+// 芸風がそちらに寄っている理由（いちばん効いているものを1つ）
+export function leanReason(state: GameState): string {
+  if (playerLean(state) === 'oudou') return '発想力と表現力がつり合っている'
+  if (state.skills.includes('gakusei')) return '学生お笑い臭'
+  if (state.skills.includes('kurouto')) return '玄人殺し'
+  if (Object.values(state.neta.cards).some((id) => id && CARD_BY_ID[id]?.tags?.includes('niche'))) return 'マニアックな札'
+  return '発想力が表現力より10以上高い'
+}
+
+// 見せ場の「芸風」の行に添える短い説明。今日の客と合っているか、合っていないならドッへの道筋（対応力の線と今の値）
+export function leanNote(state: GameState, kind: StageKind): string {
+  const taste = AUDIENCE_TASTE[STAGES[kind].audience].lean
+  if (playerLean(state) === taste) return '今日の客と合う'
+  const line = adlibLine(kind)
+  const now = Math.floor(state.stats.adlib)
+  // 「芸風」の行に1行で収まる長さにする（375px 幅で全角20字ほど）
+  return now >= line ? `対応力${line}以上：客に合わせてもドッ` : `対応力${line}で客に合わせてもドッ／今${now}`
 }
 
 // ツッコミの「間」のゲージ（0〜1）。狭いドッ帯の両側に、広めのクスッ帯がある
@@ -296,7 +331,8 @@ export function stagePressure(kind: StageKind): number {
 export function tsukkomiZones(state: GameState, scene: TsukkomiScene, kind: StageKind): TsukkomiZones {
   const skill = (state.stats.expr + state.stats.word) / 2
   const shrink = 1 - stagePressure(kind) * 0.15
-  const great = Math.min(0.11, 0.035 + skill * 0.0011) * shrink
+  // 序盤（能力15）でも約95ミリ秒は取れるようにしてある（スマホの反応遅れで運だけにならないように）。上限は同じ
+  const great = Math.min(0.11, 0.05 + skill * 0.0009) * shrink
   const good = Math.min(0.3, 0.14 + skill * 0.0022) * shrink
   const c = scene.center
   return {
@@ -392,16 +428,18 @@ function recallPicks(state: GameState, kind: StageKind, grades: ShowcaseGrade[])
 }
 
 // 見せ場の出来を、結果文の1行にする。何を言って、客席がどうなったか
-function sceneLine(state: GameState, kind: StageKind, scene: Scene, grade: ShowcaseGrade, pick: ShowcasePick | null): string {
+// cold：外したあとの一文。舞台全体がウケたときは「戻らなかった」と書かない（結果の見出しと食い違うため）
+function sceneLine(state: GameState, kind: StageKind, scene: Scene, grade: ShowcaseGrade, pick: ShowcasePick | null, level?: number): string {
   const head = scene.conte ? `見せ場（${scene.conte.place}のコント）：` : '見せ場：'
-  if (scene.kind === 'conte') return conteLine(scene, grade, pick, head)
+  const cold = level !== undefined && level >= 2 ? 'そこで一度、客席の空気が止まった。' : 'そこから空気が戻らなかった。'
+  if (scene.kind === 'conte') return conteLine(scene, grade, pick, head, cold)
   if (scene.kind === 'word') {
     // 覚えていなければ、評価から言った言葉を推し量る
     const said = pick ? pick.said : scene.options.filter((o) => gradeWord(state, kind, o.flavor) === grade).length === 1 ? scene.options.find((o) => gradeWord(state, kind, o.flavor) === grade)!.text : undefined
     if (grade === 'great') return `${head}「${scene.furi}」に「${said ?? '会心の一言'}」。あの一言で客席が揺れた。`
     if (grade === 'good') return said ? `${head}「${said}」でクスッとは来た。あと一押しが足りなかった。` : `${head}返しはクスッと来た。あと一押しが足りなかった。`
     if (pick && !pick.said) return `${head}「${scene.furi}」に返しが出てこない。間が空いて、客席が冷えた。`
-    return said ? `${head}「${said}」と返したら、客席が「……うん」となった。そこから空気が戻らなかった。` : `${head}「${scene.furi}」への返しが外れた。そこから空気が戻らなかった。`
+    return said ? `${head}「${said}」と返したら、客席が「……うん」となった。${cold}` : `${head}「${scene.furi}」への返しが外れた。${cold}`
   }
   const tk = `「${scene.tsukkomi}」`
   const label = pick?.label ?? ''
@@ -419,20 +457,21 @@ function sceneLine(state: GameState, kind: StageKind, scene: Scene, grade: Showc
 }
 
 const BEAT_MISS = ['入りで設定が伝わらず、前半はお客さんが置いてけぼりだった。', '途中で役が揺れて、コントの世界が少し崩れた。', 'オチのあとの暗転がずれて、笑いが流れた。']
-function conteLine(scene: ConteScene, grade: ShowcaseGrade, pick: ShowcasePick | null, head: string): string {
+function conteLine(scene: ConteScene, grade: ShowcaseGrade, pick: ShowcasePick | null, head: string, cold: string): string {
   if (grade === 'great') return `${head}入りで${scene.conte.place}の空気を作り、「${scene.uke}」まで役を崩さず、オチで暗転がバチッと決まった。`
   const beats = pick?.beats
   const worst = beats ? beats.indexOf(beats.includes('miss') ? 'miss' : 'good') : -1
   const why = worst >= 0 ? BEAT_MISS[worst] : ''
   if (grade === 'good') return `${head}クスッとは来た。${why || 'ただ、コントの世界に客を連れていき切れなかった。'}`
-  return `${head}${why || 'コントの世界に、客がついてこなかった。'}そこから空気が戻らなかった。`
+  return `${head}${why || 'コントの世界に、客がついてこなかった。'}${cold}`
 }
 
 // 舞台の結果文に入れる、見せ場の行。どの見せ場を遊んだかは pickScenes と同じ決め方で戻す
-export function showcaseLines(state: GameState, kind: StageKind, grades: ShowcaseGrade[]): string[] {
+// level は舞台全体の笑いの段階（0〜3）。外した見せ場の書き方を、結果に合わせる
+export function showcaseLines(state: GameState, kind: StageKind, grades: ShowcaseGrade[], level?: number): string[] {
   if (!grades.length) return []
   const scenes = pickScenes(state, kind)
   const picks = recallPicks(state, kind, grades)
-  return grades.map((g, i) => (scenes[i] ? sceneLine(state, kind, scenes[i], g, picks[i]) : ''))
+  return grades.map((g, i) => (scenes[i] ? sceneLine(state, kind, scenes[i], g, picks[i], level) : ''))
     .filter(Boolean)
 }

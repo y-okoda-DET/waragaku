@@ -5,16 +5,18 @@ import { CIRCLE_PARTNER, INITIAL_SENIORS, PARTNER_CANDIDATES } from './data/peop
 import { DEV_STORIES, classmatesOf, scheduleBondEvent, seniorDrama, tie } from './bonds'
 import { applyKodawari } from './kodawari'
 import { TUNING, addSkill, clamp, count, gain, has, push, removeSkill, story, withGainScale, yen } from './core'
-import { STORIES } from './events'
+import { STORIES, applyQueue } from './events'
 import { scriptOf } from './partnerLines'
 import { flavor } from './data/flavor'
 import { LUCKY, LUCKY_CHANCE } from './data/lucky'
 import { RIVAL_SCHEDULE, rivalOf } from './rivalEvents'
 import { CAREER_SCENES, careerEvents, pickFlag } from './careers'
 import { Rng } from './rng'
-import { STAGES, performStage } from './stage'
+import { GRAD_PRELIM_RANK, STAGES, performStage } from './stage'
 import type { ShowcaseGrade } from './showcase'
-import { STAT_LABEL, type CardSlot, type Gender, type GameState, type Origin, type Role, type StageResult, type StatKey, type Stats, type Style } from './types'
+import { STAT_KEYS, STAT_LABEL, type CardSlot, type Gender, type GameState, type Origin, type Role, type StageKind, type StageResult, type StatKey, type Stats, type Style } from './types'
+
+const FINALISTS = GRAD_PRELIM_RANK.finalists
 
 export interface NewGameInput {
   name: string
@@ -46,7 +48,9 @@ export type JishurenKind = 'radio' | 'hassei' | 'kintore' | 'dance'
 
 export type NightAction = { type: 'nomi'; senior: string } | { type: 'douki' } | { type: 'netacho' } | { type: 'egosa' } | { type: 'jikka' } | { type: 'sleep' }
 
-const clone = (s: GameState): GameState => structuredClone(s)
+// structuredClone のない少し古いブラウザ（iOS 15.3 以前）では JSON の往復で写す。状態はセーブと同じ形（数・文字・配列・素のオブジェクトだけ）なので、同じ結果になる
+export const cloneState = (s: GameState): GameState => (typeof structuredClone === 'function' ? structuredClone(s) : (JSON.parse(JSON.stringify(s)) as GameState))
+const clone = cloneState
 
 function withRng(s: GameState, fn: (rng: Rng) => void): void {
   const rng = new Rng(s.rng)
@@ -122,6 +126,17 @@ export function jishurenStat(s: GameState): StatKey {
   return JISHUREN_STAT[jishurenKind(s)]
 }
 
+// 家計と体調の数字。画面のヒントや「選べない」判定も、ここの値を使う
+export const BAITO_PAY = 30000 // バイト1回（苦学生は1.25倍、まかないは別）
+const BAITO_COND = 8
+const JISHUREN_COND = 7
+export const DAY_COST = { jishulive: 2000, kangeki: 1500 } satisfies Partial<Record<DayAction['type'], number>>
+export const NIGHT_COST: Record<string, number> = { douki: 2000 }
+// 来週の家賃と食費。これが払えないと、昼はバイトしか選べない
+export function weeklyNeed(s: GameState): number {
+  return 5000 + (s.player.origin === 'tokyo' && !s.flags.isourou ? 10000 : 0) + (has(s, 'rouhi') ? 3000 : 0)
+}
+
 function applyDay(s: GameState, a: DayAction, rng: Rng): void {
   const log = s.weekLog
   switch (a.type) {
@@ -164,7 +179,7 @@ function applyDay(s: GameState, a: DayAction, rng: Rng): void {
       break
     }
     case 'jishuren': {
-      s.condition = clamp(s.condition - 10)
+      s.condition = clamp(s.condition - JISHUREN_COND)
       // 深夜ラジオ投稿＝ワード力、発声・滑舌＝表現力、筋トレ＝体力、ダンス＝対応力（どれも同じだけ伸びる）
       const kind = a.kind ?? jishurenKind(s)
       if (kind === 'radio') {
@@ -192,9 +207,9 @@ function applyDay(s: GameState, a: DayAction, rng: Rng): void {
     case 'baito': {
       // バイトは居酒屋だけ。まかないで食費が浮く
       const bonus = has(s, 'kugaku') ? 1.25 : 1
-      s.money += Math.round(18000 * bonus)
+      s.money += Math.round(BAITO_PAY * bonus)
       count(s, 'baito')
-      s.condition = clamp(s.condition - (has(s, 'makanai') ? 4 : 10))
+      s.condition = clamp(s.condition - (has(s, 'makanai') ? 4 : BAITO_COND))
       s.money += has(s, 'makanai') ? 5000 : 2500
       tie(s, 'tencho', 6)
       if (s.flags.met_nakaji) tie(s, 'nakaji', 3)
@@ -205,7 +220,7 @@ function applyDay(s: GameState, a: DayAction, rng: Rng): void {
       break
     }
     case 'jishulive': {
-      s.money -= 2000
+      s.money -= DAY_COST.jishulive
       s.condition = clamp(s.condition - 6)
       gain(s, 'guts', 2)
       gain(s, 'adlib', 1.5)
@@ -226,10 +241,12 @@ function applyDay(s: GameState, a: DayAction, rng: Rng): void {
       break
     }
     case 'kangeki': {
-      s.money -= 1500
+      s.money -= DAY_COST.kangeki
+      // 客席で2時間座って帰るだけでも、少しは疲れる（体調を使わない「いちばん得な予定」にしない）
+      s.condition = clamp(s.condition - 4)
       gain(s, 'word', 2.5)
       gain(s, 'idea', 1)
-      s.motivation = clamp(s.motivation + 6)
+      s.motivation = clamp(s.motivation + 4)
       tie(s, 'shihainin', 6)
       log.push(flavor('kangeki', rng))
       break
@@ -283,7 +300,7 @@ function applyNight(s: GameState, a: NightAction, rng: Rng): void {
       break
     }
     case 'douki':
-      s.money -= 3000
+      s.money -= NIGHT_COST.douki
       for (const id of classmatesOf(s)) tie(s, id, 4)
       s.motivation = clamp(s.motivation + 6)
       s.condition = clamp(s.condition - 5)
@@ -303,6 +320,11 @@ function applyNight(s: GameState, a: NightAction, rng: Rng): void {
       const delta = rng.int(-8, 8)
       s.motivation = clamp(s.motivation + delta)
       log.push(flavor(delta >= 0 ? 'egosa_good' : 'egosa_bad', rng, { name: s.player.callName, combo: s.comboName || s.player.callName }))
+      // 感想に返事をしたり、名前を覚えたりで、半分くらいの確率でファンが1人増える（やる気が上下するだけの選択肢にしない）
+      if (rng.chance(0.5)) {
+        s.fans += 1
+        log.push('感想をくれた人に、短くお礼を返した。ファンが1人増えた。')
+      }
       break
     }
     case 'jikka': {
@@ -323,14 +345,25 @@ function applyNight(s: GameState, a: NightAction, rng: Rng): void {
 }
 
 function weeklyUpkeep(s: GameState): void {
-  const rent = s.player.origin === 'tokyo' && !s.flags.isourou ? 10000 : 0
-  const food = 5000
-  const extra = has(s, 'rouhi') ? 3000 : 0
-  s.money -= rent + food + extra
+  s.money -= weeklyNeed(s)
   s.condition = clamp(s.condition - 3 + s.stats.stamina / 40)
   // やる気は少しずつ50に戻る
   s.motivation = clamp(s.motivation + ((has(s, 'homerare') ? 62 : 50) - s.motivation) * 0.08)
 }
+
+// ネタ見せの並び方。4択は最初の2回だけ出す。3回目からは前回と同じ並び方で並ぶ（出来事は出さず、1行だけ知らせる）。
+// 節目の月（クラス替え前の10月、最後の1月）と、早く並ぶと体調が危ない週だけ「いつもどおり／変える」を聞く
+const QUEUE_DONE = ['2時間前から最前列に並んだ', '1時間前に並んだ', 'ギリギリに行った', 'わざと列の後ろに並んだ']
+function queueUp(s: GameState, rng: Rng, month: number): void {
+  const last = s.counters.queue_last
+  if ((s.counters.queue_n ?? 0) < 2 || last === undefined) return story(s, 'queue')
+  if (month === 10 || month === 1 || (last <= 1 && s.condition < 50)) return story(s, 'queue', { again: last })
+  applyQueue(s, last, rng)
+  s.weekLog.push(`今月のネタ見せも、いつもどおり${QUEUE_DONE[last]}。`)
+}
+
+// 月イチ寄席のある月（第4週）
+const LIVE_MONTHS = [6, 9, 11, 1]
 
 // その週の行事
 function scheduleEvents(s: GameState, rng: Rng): void {
@@ -343,12 +376,12 @@ function scheduleEvents(s: GameState, rng: Rng): void {
   }
   // ネタ見せ授業は毎月第2週（5月〜1月）
   if (week === 2 && month !== 4 && month !== 2) {
-    story(s, 'queue')
+    queueUp(s, rng, month)
     push(s, { type: 'stage', kind: 'netamise' })
   }
   // ライバル（御堂・真壁）の場面。ライブの週は出番の前に起きる
   for (const r of RIVAL_SCHEDULE) if (r.month === month && r.week === week && (!r.style || r.style === s.player.style) && (!r.when || r.when(s))) story(s, r.key)
-  if (week === 4 && [6, 9, 11, 1].includes(month)) push(s, { type: 'stage', kind: 'live' })
+  if (week === 4 && LIVE_MONTHS.includes(month)) push(s, { type: 'stage', kind: 'live' })
   // 1年間の流れ（scenario/1年間の流れ.md）で足した行事
   // 相方の場面（相方ごとに中身が違う）
   if (s.partner && month === 6 && week === 1) story(s, 'aikata_scene', { n: 0 })
@@ -478,9 +511,11 @@ export function doStage(prev: GameState, showcase: ('great' | 'good' | 'miss')[]
 }
 
 // 見せ場の手ごたえ。うまくいった分だけ担当の能力が伸び、スベった分は度胸だけが残る
+// ドッの伸びは、週の計画より見せ場の出来で評価が決まりすぎないように抑えてある（scripts/balance.ts で確かめる）
+const SHOWCASE_GREAT = 1.5
 const SHOWCASE_GAIN: Record<Role, Record<ShowcaseGrade, [StatKey, number][]>> = {
-  boke: { great: [['idea', 2], ['word', 1]], good: [['idea', 1]], miss: [['guts', 0.5]] },
-  tsukkomi: { great: [['expr', 2], ['word', 1]], good: [['expr', 1]], miss: [['guts', 0.5]] },
+  boke: { great: [['idea', SHOWCASE_GREAT], ['word', 1]], good: [['idea', 1]], miss: [['guts', 0.5]] },
+  tsukkomi: { great: [['expr', SHOWCASE_GREAT], ['word', 1]], good: [['expr', 1]], miss: [['guts', 0.5]] },
 }
 
 function applyShowcaseGains(s: GameState, r: StageResult): void {
@@ -605,20 +640,22 @@ function applyStageEffects(s: GameState, r: GameState['lastStage'] & {}, rng: Rn
       break
     case 'grad_prelim': {
       const groups = Math.round(s.classmates / 2)
-      const p = 1 / (1 + Math.exp(-(r.score - 100) / 9))
+      const p = 1 / (1 + Math.exp(-(r.score - GRAD_PRELIM_RANK.center) / GRAD_PRELIM_RANK.scale))
       const rank = Math.max(1, Math.min(groups, Math.round((1 - p) * groups) + rng.int(0, 2)))
       r.rank = rank
       // 袖で相方の賭けに乗っていたら、その舞台の1行を足す
       const hit = s.flags.aikata_yama && scriptOf(s)?.yamaHit(s)
       if (hit) r.lines.push(hit)
       r.lines.push(`予選の順位は${groups}組中${rank}位。`)
-      r.verdict = { head: `予選 ${groups}組中`, text: rank <= 8 ? `${rank}位 決勝進出！` : `${rank}位`, good: rank <= 8 }
-      if (rank <= 8) {
+      r.verdict = { head: `予選 ${groups}組中`, text: rank <= FINALISTS ? `${rank}位 決勝進出！` : `${rank}位`, good: rank <= FINALISTS }
+      if (rank <= FINALISTS) {
         r.lines.push('決勝進出。2本目をやる。')
         r.lines.push(rivalOf(s) === 'mido' ? '決勝の名簿に、御堂のコンビの名前もあった。' : '決勝の名簿に、真壁のコンビの名前もあった。')
         push(s, { type: 'stage', kind: 'grad_final' })
       } else {
         s.gradRank = rank
+        // 決勝に残れなかったときの講評は、辻堂の一言にする（笑いは取れたのに落ちた理由を、ここで言う）
+        r.comment = r.level >= 2 ? '辻堂「ウケた。……ウケただけの組が、今日は50組おった」' : '辻堂「おもんない。……1年、それを言い続けて悪かったな。次」'
         r.lines.push(
           rivalOf(s) === 'mido'
             ? s.flags.mido_warai
@@ -674,6 +711,13 @@ export function endEvents(prev: GameState): GameState {
     s.phase = 'week'
     return s
   }
+  // 週をまたいだあとの出来事（10月のクラス替え）を読み終えたら、その週の予定を決める画面へ。もう一度週を進めない
+  if (prev.flags.between) {
+    const s = clone(prev)
+    s.flags.between = false
+    s.phase = 'week'
+    return s
+  }
   return finishWeek(prev)
 }
 
@@ -701,6 +745,8 @@ export function finishWeek(prev: GameState): GameState {
   })
   s.lastStage = null
   s.phase = s.pending.length ? 'event' : 'week'
+  // 卒業（最後の週のあと）は、出来事を読み終えると結果画面へ進むので印を付けない
+  if (s.pending.length && s.turn < TOTAL_TURNS) s.flags.between = true
   return s
 }
 
@@ -742,6 +788,47 @@ function checkSkills(s: GameState): void {
   }
 }
 
+// 次の舞台と、そこまでの週数（0＝今週の予定のあと、1＝来週）。育成画面の「次の舞台：◯◯（来週）」に使う。
+// 毎月のネタ見せ・寄席・賞レース・卒業大会は決まった週にある。選抜の舞台（三校・東西）は、いま選ばれる見込みのときだけ数える
+export function nextStageOf(s: GameState): { kind: StageKind; title: string; short: string; weeks: number; when: string } | null {
+  if (s.turn >= TOTAL_TURNS) return null
+  const picked = s.classRank === 'matsu'
+  for (let t = s.turn; t < TOTAL_TURNS; t++) {
+    const { month, week } = weekInfo(t)
+    let kind: StageKind | null = null
+    if (week === 2 && month !== 4 && month !== 2) kind = 'netamise'
+    else if (week === 4 && LIVE_MONTHS.includes(month)) kind = 'live'
+    else if (month === 7 && week === 3 && s.player.style === 'conte') kind = 'contest_conte'
+    else if (month === 8 && week === 3 && s.player.style === 'manzai') kind = 'contest_manzai'
+    else if (month === 11 && week === 3 && (picked || s.flags.tokushin)) kind = 'sankou'
+    else if (month === 12 && week === 3 && picked) kind = 'tozai'
+    else if (month === 1 && week === 1 && s.flags.tozai_chosen) kind = 'tozai'
+    else if (month === 2 && week === 2) kind = 'grad_prelim'
+    if (!kind) continue
+    const weeks = t - s.turn
+    return { kind, title: STAGES[kind].title, short: STAGE_SHORT[kind], weeks, when: weeks === 0 ? '今週' : weeks === 1 ? '来週' : `あと${weeks}週` }
+  }
+  return null
+}
+// 育成画面の「のこり◯週 ／ 同期◯人 ／ ◯組」の行に足す文。次の舞台がなければ空。
+// 375px 幅の1行に収めるため「次：ネタ見せ（来週）」の短い形にしてある（「次の舞台：」だと10月以降に33px はみ出す）
+export function nextStageLabel(s: GameState): string {
+  const n = nextStageOf(s)
+  return n ? `次：${n.short}（${n.when}）` : ''
+}
+// 育成画面の1行に収まる短い呼び名
+const STAGE_SHORT: Record<StageKind, string> = {
+  netamise: 'ネタ見せ',
+  live: '寄席',
+  contest_conte: 'コント頂',
+  contest_manzai: '漫才天下一',
+  gasshuku: '合宿の発表会',
+  sankou: '三校対抗戦',
+  tozai: '東西寄席',
+  grad_prelim: '門出',
+  grad_final: '門出 決勝',
+}
+
 export function currentEvent(s: GameState) {
   return s.pending[0] ?? null
 }
@@ -757,23 +844,94 @@ export function moneyText(s: GameState): string {
 // ---- セーブ ----
 const SAVE_KEY = 'lough-academy-save-v2'
 
-export function save(s: GameState): void {
+
+// 読んでいる途中だった画面。エンジンの状態には入れず、セーブにだけ添える（リロードしても、同じ結果の画面から再開できるように）
+// popup：週のできごと・出来事の「その結果」・お知らせの会話画面。stageShown：舞台の結果の画面
+export interface ResumeView {
+  popup?: { title: string; lines: string[]; dayLines?: number; startPlace?: string } | null
+  stageShown?: boolean
+}
+
+export function save(s: GameState, view?: ResumeView): void {
   try {
-    localStorage.setItem(SAVE_KEY, JSON.stringify(s))
+    // 印は「何も出していない」ときも書く（印のない古いセーブと区別するため）
+    localStorage.setItem(SAVE_KEY, JSON.stringify(view ? { ...s, resume: { popup: view.popup ?? null, stageShown: !!view.stageShown } } : s))
   } catch {
     // 保存できない環境でも遊べるようにする
   }
 }
 
-export function load(): GameState | null {
+const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
+const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
+const isStrings = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === 'string')
+
+// セーブの中身を確かめて、遊べる形に整える。形が合わなければ null（「続きから」を出さない）。
+// 版が上がって名前が消えた出来事・舞台は、予定から外すだけにして続きを遊べるようにする
+export function sanitizeSave(raw: unknown): { state: GameState; view: ResumeView | null } | null {
+  if (!isObj(raw) || raw.version !== 3) return null
+  const { resume, ...rest } = raw
+  const s = rest as unknown as GameState
+  const p = s.player as unknown
+  if (!isObj(p) || typeof p.name !== 'string' || typeof p.callName !== 'string') return null
+  if (!['boke', 'tsukkomi'].includes(p.role as string) || !['manzai', 'conte'].includes(p.style as string)) return null
+  if (typeof p.background !== 'string' || !BACKGROUND_BY_ID[p.background]) return null
+  if (!isObj(s.stats) || !STAT_KEYS.every((k) => isNum(s.stats[k]))) return null
+  if (![s.condition, s.motivation, s.money, s.turn, s.rng, s.classmates, s.fans, s.teacherEval, s.staffEval].every(isNum)) return null
+  if (s.turn < 0 || s.turn > TOTAL_TURNS) return null
+  if (!['week', 'event', 'ending', 'result'].includes(s.phase)) return null
+  if (!isStrings(s.skills) || !isStrings(s.cards)) return null
+  if (!isObj(s.neta) || !isObj(s.neta.cards) || !isNum(s.neta.polish)) return null
+  if (!isObj(s.counters) || !isObj(s.flags)) return null
+  if (!Array.isArray(s.seniors) || !s.seniors.every((x) => isObj(x) && typeof x.id === 'string' && isNum(x.like) && isNum(x.respect))) return null
+  if (s.partner != null && (!isObj(s.partner) || typeof s.partner.name !== 'string' || !isObj(s.partner.stats) || !isNum(s.partner.bond) || !isStrings(s.partner.skills))) return null
+  // ネタ帳に、今の版にない札が残っていたら外す（点の計算で落ちないように）
+  for (const slot of ['tsukami', 'tenkai', 'ochi'] as CardSlot[]) if (s.neta.cards[slot] && !CARDS.some((c) => c.id === s.neta.cards[slot])) s.neta.cards[slot] = null
+  s.cards = s.cards.filter((id) => CARDS.some((c) => c.id === id))
+  // なくても困らないものは、空で補う
+  if (typeof s.comboName !== 'string') s.comboName = ''
+  if (!isNum(s.risk)) s.risk = 0
+  if (!['none', 'ume', 'take', 'matsu'].includes(s.classRank)) s.classRank = 'none'
+  if (!isStrings(s.weekLog)) s.weekLog = []
+  if (!Array.isArray(s.contestResults)) s.contestResults = []
+  if (!isNum(s.gradRank)) s.gradRank = null
+  if (!['early2', 'early1', 'late', 'last'].includes(s.queueChoice as string)) s.queueChoice = null
+  const okStage = (r: unknown): r is StageResult => isObj(r) && typeof r.kind === 'string' && r.kind in STAGES && isNum(r.score) && isNum(r.level) && Array.isArray(r.lines)
+  s.stageHistory = Array.isArray(s.stageHistory) ? s.stageHistory.filter(okStage) : []
+  if (!okStage(s.lastStage)) s.lastStage = null
+  // 知らない出来事・舞台は捨てる
+  s.pending = (Array.isArray(s.pending) ? s.pending : []).filter((ev) => isObj(ev) && ((ev.type === 'story' && typeof ev.key === 'string' && Object.prototype.hasOwnProperty.call(STORIES, ev.key)) || (ev.type === 'stage' && typeof ev.kind === 'string' && ev.kind in STAGES)))
+  let view: ResumeView | null = null
+  if (isObj(resume)) {
+    const pp = resume.popup
+    const popup = isObj(pp) && typeof pp.title === 'string' && isStrings(pp.lines) && pp.lines.length ? { title: pp.title, lines: pp.lines, ...(isNum(pp.dayLines) ? { dayLines: pp.dayLines } : {}), ...(typeof pp.startPlace === 'string' ? { startPlace: pp.startPlace } : {}) } : null
+    view = { popup, stageShown: resume.stageShown === true && !!s.lastStage }
+  }
+  return { state: s, view }
+}
+
+function readSave(): { state: GameState; view: ResumeView | null } | null {
   try {
     const raw = localStorage.getItem(SAVE_KEY)
-    if (!raw) return null
-    const s = JSON.parse(raw) as GameState
-    return s.version === 3 ? s : null
+    return raw ? sanitizeSave(JSON.parse(raw)) : null
   } catch {
     return null
   }
+}
+
+export function load(): GameState | null {
+  return readSave()?.state ?? null
+}
+
+// 「続きから」で出し直す画面。古いセーブ（印がない）では、状態の中身から決める
+export function loadView(): ResumeView | null {
+  const r = readSave()
+  if (!r) return null
+  if (r.view) return r.view
+  const s = r.state
+  if (s.phase !== 'event') return null
+  if (s.weekLog.length) return { popup: { title: '前回のつづき', lines: s.weekLog, dayLines: s.dayLines } }
+  if (s.lastStage && !s.pending.length) return { stageShown: true }
+  return null
 }
 
 export function clearSave(): void {

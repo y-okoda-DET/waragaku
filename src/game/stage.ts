@@ -16,6 +16,18 @@ export interface StageSpec {
   intro: string[]
 }
 
+// 卒業大会の予選の順位は、点数から決める（engine.ts）。center 点で真ん中の順位、scale が小さいほど点の差が順位に効く
+export const GRAD_PRELIM_RANK = { center: 100, scale: 9, finalists: 8 }
+// 決勝に残れる点の目安（組数で少し変わる）。結果画面の内訳に出す
+export function gradFinalLine(groups: number): number {
+  // 順位は round((1 − p) × 組数) ＋ 0〜2。8位に入るには (1 − p) × 組数 がおよそ7以下
+  const p = 1 - (GRAD_PRELIM_RANK.finalists - 1) / Math.max(GRAD_PRELIM_RANK.finalists + 1, groups)
+  return Math.round(GRAD_PRELIM_RANK.center + GRAD_PRELIM_RANK.scale * Math.log(p / (1 - p)))
+}
+// 予選の「爆笑」の線（難しさ＋26点）を、決勝に残れる点（同期104〜110人＝52〜55組で約116〜117点）にそろえる。
+// 「爆笑」と出たのに順位が下、という食い違いを起こさないため
+const GRAD_PRELIM_DIFFICULTY = 90
+
 export const STAGES: Record<StageKind, StageSpec> = {
   netamise: {
     kind: 'netamise',
@@ -76,7 +88,7 @@ export const STAGES: Record<StageKind, StageSpec> = {
     title: '東西寄席合戦',
     venue: '大阪の劇場（アウェイ）',
     audience: 'general',
-    difficulty: 64,
+    difficulty: 80,
     big: true,
     intro: ['選抜された数組だけが出られる、東西の養成所の対抗戦。', 'アウェイの客席は、こっちの名前を誰も知らない。'],
   },
@@ -85,7 +97,7 @@ export const STAGES: Record<StageKind, StageSpec> = {
     title: '卒業大会「門出」予選',
     venue: '2,000人入るホール',
     audience: 'general',
-    difficulty: 64,
+    difficulty: GRAD_PRELIM_DIFFICULTY,
     big: true,
     intro: ['同期全組が1分ネタで競う。', '上位8組だけが決勝で2本目をやれる。'],
   },
@@ -94,7 +106,8 @@ export const STAGES: Record<StageKind, StageSpec> = {
     title: '卒業大会「門出」決勝',
     venue: '2,000人入るホール',
     audience: 'general',
-    difficulty: 74,
+    // 決勝は8組とも予選を抜けた組。爆笑の線（136点）は表彰台（3位以内）の点にそろえてある（engine.ts の決勝の順位は125点が真ん中）
+    difficulty: 110,
     big: true,
     intro: ['残ったのは8組。優勝すれば卒業総代。', '総代になると、卒業後1か月は仕事でスケジュールが埋まるという。'],
   },
@@ -193,7 +206,7 @@ export function scoreStage(state: GameState, spec: StageSpec, rng: Rng, lines: s
   if (has(state, 'gakusei')) {
     if (spec.audience === 'general') {
       b.mods -= 8
-      lines.push('学生ライブの鉄板ボケが、一般のお客さんには届かない。')
+      lines.push(GAKUSEI_LINE)
     } else if (spec.audience === 'uchiwa') b.mods += 2
   }
   if (spec.big && has(state, 'bakushou')) b.mods += 8
@@ -206,13 +219,13 @@ export function scoreStage(state: GameState, spec: StageSpec, rng: Rng, lines: s
 
   if (spec.kind === 'netamise') {
     const q = state.queueChoice
-    if (q === 'early2') b.mods += 3
-    if (q === 'early1') b.mods += 1
-    if (q === 'late') b.mods -= 2
+    if (q === 'early2') b.mods += 6
+    if (q === 'early1') b.mods += 2
+    if (q === 'late') b.mods -= 4
     // 最後尾は、見てもらえたときにだけ「辻堂が疲れて笑う」ことがある（灰原いわく、たまに効く）
     if (q === 'last') {
       if (rng.chance(0.25)) {
-        b.mods += 10
+        b.mods += 14
         lines.push('最後の組。辻堂は疲れていたのか、ツカミで少しだけ笑った。')
       } else b.mods -= 5
     }
@@ -226,6 +239,10 @@ export function scoreStage(state: GameState, spec: StageSpec, rng: Rng, lines: s
   const score = Math.round(b.cards + b.stats + b.polish + b.partner + b.luck + b.cond + b.mods)
   return { score, b }
 }
+
+const GAKUSEI_LINE = '学生ライブの鉄板ボケが、一般のお客さんには届かない。'
+// ウケた舞台では、同じ減点を「届かなかったが取り返した」と書く（爆笑の結果に「届かない」が並ばないように）
+const GAKUSEI_LINE_UKE = '学生ライブの鉄板ボケは、半分しか届かなかった。それでも、ほかで取り返した。'
 
 const LEVEL_TEXT = ['スベった', 'まばらな笑い', 'ウケた', '爆笑']
 
@@ -244,7 +261,7 @@ function pickComment(state: GameState, b: Breakdown, level: number, rng: Rng): s
 type Grade = 'great' | 'good' | 'miss'
 // 見せ場1つあたりの加点。ドッとシーンで結果が1〜2段階変わるくらいの差をつける
 // 見せ場が2つある大舞台は、合計が大きくなりすぎないよう1つあたりを少し割り引く
-const GRADE_BONUS: Record<Grade, number> = { great: 24, good: 6, miss: -22 }
+const GRADE_BONUS: Record<Grade, number> = { great: 18, good: 6, miss: -16 }
 const BIG_STAGE_RATE = 0.75
 // 賞レースの審査員は1日に何百組も見る。見せ場の一発より、ネタと地力で決まる（大半は1回戦で落ちる【research/03】）
 const CONTEST_RATE = 0.5
@@ -267,6 +284,18 @@ const ACCIDENT_TEXT: Record<Accident, string> = {
 export function accidentRate(state: GameState): number {
   const p = state.condition < 30 ? 0.28 : state.condition < 45 ? 0.12 : 0.05
   return has(state, 'kamanai') ? p / 5 : p
+}
+
+// 体調の線。45を切ると本番で噛みやすく（事故12%）、30を切ると能力の伸びが半分・舞台の点−8・事故28%。
+// 育成画面の体調バーの目盛りと添え書きに使う（45以上は、いくら高くても同じ）
+export const CONDITION_MARKS: { at: number; label: string }[] = [
+  { at: 45, label: '噛みやすい' },
+  { at: 30, label: '伸び半分' },
+]
+export function conditionEffect(condition: number): { level: 'ok' | 'low' | 'bad'; label: string; detail: string } {
+  if (condition < 30) return { level: 'bad', label: '伸び半分', detail: '体調30未満：能力の伸びが半分。本番は−8点で、事故も起きやすい' }
+  if (condition < 45) return { level: 'low', label: '噛みやすい', detail: '体調45未満：本番で噛みやすい（点数と伸びはそのまま）' }
+  return { level: 'ok', label: '', detail: '体調45以上：影響なし（これより上げても変わらない）' }
 }
 
 // 本番前に出す、体調の注意書き。問題なければ null
@@ -309,6 +338,8 @@ const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '±0')
 
 // 点数がどう決まったかを、見せ場・ネタと能力・体調・本番のブレに分けて書く
 function explain(state: GameState, kind: StageKind, b: Breakdown, showcase: Grade[], accident: boolean, line: number): { label: string; text: string }[] {
+  // 卒業大会の予選は、決勝に残れる点の目安も出す
+  const finalLine = kind === 'grad_prelim' ? `。決勝に残るには、およそ${gradFinalLine(Math.round(state.classmates / 2))}点` : ''
   const rows: { label: string; text: string }[] = []
   if (showcase.length) {
     const n = (g: Grade) => showcase.filter((x) => x === g).length
@@ -323,7 +354,7 @@ function explain(state: GameState, kind: StageKind, b: Breakdown, showcase: Grad
   rows.push({ label: '体調', text: accident ? `${cond}。本番で事故が起き、笑いが1段下がった` : cond })
   const etc = Math.round(b.luck + b.mods)
   rows.push({ label: '本番のブレ・相性', text: `${signed(etc)}点（度胸・特殊能力・客層との相性・出番の順番）` })
-  rows.push({ label: '合計', text: `${Math.round(b.cards + b.stats + b.polish + b.partner + b.luck + b.cond + b.mods) + showcaseBonus(showcase, kind)}点（スベらない${line}・ウケる${line + 12}・爆笑${line + 26}点）` })
+  rows.push({ label: '合計', text: `${Math.round(b.cards + b.stats + b.polish + b.partner + b.luck + b.cond + b.mods) + showcaseBonus(showcase, kind)}点（スベらない${line}・ウケる${line + 12}・爆笑${line + 26}点${finalLine}）` })
   return rows
 }
 
@@ -331,7 +362,7 @@ export function performStage(state: GameState, kind: StageKind, rng: Rng, showca
   const spec = stageSpec(state, kind)
   const lines: string[] = []
 
-  if (kind === 'netamise' && state.queueChoice === 'last' && rng.chance(0.35)) {
+  if (kind === 'netamise' && state.queueChoice === 'last' && rng.chance(0.25)) {
     return {
       kind,
       title: spec.title,
@@ -351,33 +382,39 @@ export function performStage(state: GameState, kind: StageKind, rng: Rng, showca
   const margin = score - spec.difficulty - ramp
   let level: 0 | 1 | 2 | 3 = margin < 0 ? 0 : margin < 12 ? 1 : margin < 26 ? 2 : 3
 
-  // 見せ場で何が起きたか。結果はここで大きく動く
-  lines.push(...showcaseLines(state, kind, showcase))
-
   // 本番の事故。体調が悪いほど起きやすい
+  const after: string[] = []
   let accident: Accident | null = null
   if (rng.chance(accidentRate(state))) {
     accident = rng.pick(['tobi', 'tobi', 'kami', 'dandori'] as const)
     if (level > 0) level = (level - 1) as 0 | 1 | 2
-    lines.push(state.condition < 45 ? `体調の悪さがたたった。${ACCIDENT_TEXT[accident]}` : ACCIDENT_TEXT[accident])
+    after.push(state.condition < 45 ? `体調の悪さがたたった。${ACCIDENT_TEXT[accident]}` : ACCIDENT_TEXT[accident])
   }
   if (level === 0 && has(state, 'suberikaeshi') && rng.chance(0.4)) {
     level = 1
-    lines.push('とっさに謝ったら、それがウケた。')
+    after.push('とっさに謝ったら、それがウケた。')
   }
 
+  // ここから下の文は、決まった笑いの段階に合わせて書く（「空気が戻らなかった」と「笑い声で聞こえない」を並べない）
+  if (level >= 2) {
+    const i = lines.indexOf(GAKUSEI_LINE)
+    if (i >= 0) lines[i] = GAKUSEI_LINE_UKE
+  }
+  // 見せ場で何が起きたか。結果はここで大きく動く
+  lines.push(...showcaseLines(state, kind, showcase, level), ...after)
+
+  const anyGreat = showcase.some((g) => g === 'great')
+  const allGreat = showcase.length > 0 && showcase.every((g) => g === 'great')
+  const allMiss = showcase.length > 0 && showcase.every((g) => g === 'miss')
   if (level === 0) lines.push('客席が静まりかえる。自分の声だけが響く。')
   if (level === 1) lines.push('笑いはあった。ただ、まばらだった。')
   if (level === 2) lines.push('ちゃんと笑いが返ってきた。')
-  if (level === 3) lines.push('笑い声で次のセリフが聞こえない。')
+  // 見せ場でドッが1つもないのに爆笑になった回は、見せ場の外で取った笑いとして書く
+  if (level === 3) lines.push(anyGreat || !showcase.length ? '笑い声で次のセリフが聞こえない。' : allMiss ? '見せ場は外した。それでもネタの地力で、笑いは最後まで続いた。' : 'ネタの地力で、笑いは最後まで続いた。')
 
   // 見せ場の出来と、全体の結果のつながりを一言で
-  if (showcase.length) {
-    const allGreat = showcase.every((g) => g === 'great')
-    const allMiss = showcase.every((g) => g === 'miss')
-    if (allGreat) lines.push(level >= 2 ? '見せ場で掴んだ流れのまま、最後まで走り切った。' : '見せ場はドッと来た。ただ、ほかが追いつかなかった。')
-    if (allMiss) lines.push(level <= 1 ? '見せ場で冷えた空気を、最後まで取り戻せなかった。' : '見せ場は外したが、ネタの地力で取り返した。')
-  }
+  if (allGreat) lines.push(level >= 2 ? '見せ場で掴んだ流れのまま、最後まで走り切った。' : '見せ場はドッと来た。ただ、ほかが追いつかなかった。')
+  if (allMiss && level < 3) lines.push(level <= 1 ? '見せ場で冷えた空気を、最後まで取り戻せなかった。' : '見せ場は外したが、ネタの地力で取り返した。')
 
   const tally = countTally(state, level, showcase, accident, rng)
   // 授業と寄席は組数と順位を出す。大会の合否はイベント側で書く

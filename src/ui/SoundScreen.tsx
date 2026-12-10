@@ -1,4 +1,46 @@
+import { useState } from 'react'
+import { Modal } from './parts'
 import { se, setSound, useSound } from './sound'
+import OFL_TSUKUHOU from '../assets/fonts/OFL-TsukuhouShogoMin.txt?raw'
+
+// 作り方と書体の表記。制作者名と版は、決まったらここに入れる（空のあいだは欄を出さない）
+const AUTHOR = ''
+const VERSION = ''
+const MADE: { what: string; how: string }[] = [
+  { what: '絵', how: '画像生成AI（ChatGPT）で作り、制作者が選んで加工' },
+  { what: '文章とプログラム', how: 'AI（Claude）と制作者の共同作業' },
+]
+const FONTS: { name: string; url: string }[] = [
+  { name: 'M PLUS Rounded 1c', url: 'https://fonts.google.com/specimen/M+PLUS+Rounded+1c' },
+  { name: 'Dela Gothic One', url: 'https://fonts.google.com/specimen/Dela+Gothic+One' },
+  { name: '築豊初号明朝OFL', url: './licenses/OFL-TsukuhouShogoMin.txt' },
+]
+
+// 遊び方。タイトル画面から開く1枚
+export function HowTo() {
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <button className="link" onClick={() => setOpen(true)}>
+        遊び方
+      </button>
+      {open && (
+        <Modal title="遊び方" onNext={() => setOpen(false)} nextLabel="閉じる">
+          <p className="howto-lead">1年で、どこまで行けるか。</p>
+          <ul className="howto">
+            <li>毎週、昼と夜の予定を1つずつ選びます。ネタ作りで新しいネタの種、ネタ合わせで完成度が上がります。</li>
+            <li>家賃と食費は毎週かかります。足りなくなる前にバイトを入れます。</li>
+            <li>月に一度のネタ見せや寄席では、舞台の上で「見せ場」が来ます。客席の好みを読んで、いちばんウケる一手を選びます。</li>
+            <li>ネタ帳を開くと、ツカミ・展開・オチのカードを入れ替えられます。数字が大きいほど強いネタです。</li>
+            <li>先輩は、仲が良いだけでは仕事に呼んでくれません。ウケたところを見せると「認め」が上がります。</li>
+            <li>特殊能力の「★極み」は、めったに身につかない強い能力です。</li>
+            <li>記録はこの端末のブラウザに残ります。途中でやめても、続きから遊べます。</li>
+          </ul>
+        </Modal>
+      )}
+    </>
+  )
+}
 
 // 音の設定とクレジット。タイトル画面から開く
 const CREDITS: { what: string; who: string; url: string }[] = [
@@ -44,6 +86,21 @@ export function SoundScreen({ onBack }: { onBack: () => void }) {
       <section className="card">
         <h2>クレジット</h2>
         <dl className="credits">
+          {AUTHOR && (
+            <div>
+              <dt>企画・制作</dt>
+              <dd>{AUTHOR}</dd>
+            </div>
+          )}
+          {MADE.map((m) => (
+            <div key={m.what} className="wrap">
+              <dt>{m.what}</dt>
+              <dd>{m.how}</dd>
+            </div>
+          ))}
+        </dl>
+        <h3 className="credits-head">音楽</h3>
+        <dl className="credits">
           {CREDITS.map((c) => (
             <div key={c.what}>
               <dt>{c.what}</dt>
@@ -55,6 +112,25 @@ export function SoundScreen({ onBack }: { onBack: () => void }) {
             </div>
           ))}
         </dl>
+        <h3 className="credits-head">書体</h3>
+        <dl className="credits">
+          {FONTS.map((f) => (
+            <div key={f.name}>
+              <dt>
+                <a href={f.url} target="_blank" rel="noreferrer">
+                  {f.name}
+                </a>
+              </dt>
+              <dd>SIL Open Font License 1.1</dd>
+            </div>
+          ))}
+        </dl>
+        <details className="license">
+          <summary>築豊初号明朝OFL のライセンス文</summary>
+          <pre>{OFL_TSUKUHOU}</pre>
+        </details>
+        {VERSION && <p className="small">版：{VERSION}</p>}
+        <p className="small">登場する養成所・事務所・劇場・大会・人物はすべて架空です。主人公はお酒を飲みません。</p>
       </section>
     </div>
   )

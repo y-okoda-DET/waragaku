@@ -47,7 +47,15 @@ export function scoreParts(s: GameState): { label: string; value: number }[] {
     { label: '卒業大会', value: grad },
     { label: 'ファン', value: Math.round(s.fans / 3) },
     { label: '業界の評価', value: Math.round(s.staffEval / 4) },
+    // 出席が足りなかった年は減点（入学式の「足りん人は卒業させません」。休みすぎが得にならないように）
+    ...(shortAttendance(s) ? [{ label: '出席不足', value: ATTENDANCE_PENALTY }] : []),
   ]
+}
+
+// 出席不足：「休む」を8回以上選んだか、3月の卒業認定で救済（卒業公演の裏方）を受けた
+export const ATTENDANCE_PENALTY = -30
+export function shortAttendance(s: GameState): boolean {
+  return (s.counters.rest ?? 0) >= 8 || !!s.flags.kyusai_done
 }
 
 export function totalScore(s: GameState): number {
@@ -80,7 +88,8 @@ export function buildEpilogue(s: GameState): ResultSummary {
   const rank = rankOf(total)
   // 卒業後の1年の強さは、能力の伸びを詰める前の点で決める（評価の区切りを変えても、その後の話が変わらないように）
   const raw = total + STAT_KEYS.reduce((sum, k) => sum + s.stats[k] - statPoint(s.stats[k]), 0)
-  const power = raw / 5 + rng.int(-8, 8) // おおむね 30〜100
+  // 総合400点（F）で約23、545点（C）で約56、650点（A）で約80、700点（S）で約91。テレビの線88・賞レースの線64／82／98 と合わせてある
+  const power = (raw - 330) / 4.4 + rng.int(-8, 8)
   const patron = s.seniors.find((x) => s.flags[`patron_${x.id}`])
   const friendOnly = s.seniors.find((x) => x.like >= 60 && x.respect < 40)
   const so = s.gradRank === 1
@@ -188,7 +197,7 @@ export function buildEpilogue(s: GameState): ResultSummary {
   const review = buildReview(s, rank)
   const shareText = fitForX(
     [
-      `【ワラガク！卒業】${s.player.name}${s.comboName ? `（${s.comboName}）` : ''}`,
+      `【ワラガク！卒業】${s.player.name}${pin ? '（ピン）' : s.comboName ? `（${s.comboName}）` : ''}`,
       `称号：${review.title}`,
       `総合${rank}｜${review.gradeLine}`,
       `同期300人→${s.classmates}人`,

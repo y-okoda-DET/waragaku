@@ -21,6 +21,9 @@ const GRADE_BG: Record<string, [string, string]> = {
   D: ['#a9c8ec', INK],
 }
 
+// 総合評価の文字の色（結果画面の .rank-◯ と同じ。E より下は祝いの色にしない）
+const RANK_COLOR: Record<string, string> = { S: '#f2b100', A: CORAL, B: SUN, C: '#9fd8a8', D: '#a9c8ec' }
+
 function loadImage(src: string | undefined): Promise<HTMLImageElement | undefined> {
   if (!src) return Promise.resolve(undefined)
   return new Promise((resolve) => {
@@ -33,7 +36,18 @@ function loadImage(src: string | undefined): Promise<HTMLImageElement | undefine
 
 function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
   ctx.beginPath()
-  ctx.roundRect(x, y, w, h, r)
+  // roundRect のない少し古いブラウザ（iOS 15 以前、Firefox 111 以前）では、角を arcTo で描く
+  if (typeof ctx.roundRect === 'function') {
+    ctx.roundRect(x, y, w, h, r)
+    return
+  }
+  const q = Math.min(r, w / 2, h / 2)
+  ctx.moveTo(x + q, y)
+  ctx.arcTo(x + w, y, x + w, y + h, q)
+  ctx.arcTo(x + w, y + h, x, y + h, q)
+  ctx.arcTo(x, y + h, x, y, q)
+  ctx.arcTo(x, y, x + w, y, q)
+  ctx.closePath()
 }
 
 // 太い黒枠と、右下に落ちる黒い影（ゲームのカードと同じ見た目）
@@ -95,7 +109,7 @@ export async function drawShareCard(state: GameState, ep: ResultSummary): Promis
   const facts = `同期300人 → ${state.classmates}人\u3000卒業大会 ${ep.gradText}`
   await Promise.all(
     [`40px ${MINCHO}`, `40px ${DISPLAY}`, `900 40px ${ROUND}`, `700 40px ${ROUND}`].map((f) =>
-      document.fonts.load(f, `ワラガク！${rv.title}${name}${combo}${facts}${rv.oneLine}${ep.rank}SABCDEFG卒業称号講師の寸評#`).catch(() => []),
+      document.fonts.load(f, `ワラガク！${rv.title}${name}${combo}${facts}${rv.oneLine}${ep.rank}SABCDEFG卒業称号講師の寸評#とあるお笑い養成所の一年`).catch(() => []),
     ),
   )
   const r = 'SABCDEFG'.indexOf(ep.rank)
@@ -130,7 +144,8 @@ export async function drawShareCard(state: GameState, ep: ResultSummary): Promis
   if (partner) {
     ctx.save()
     ctx.filter = 'brightness(0.9)'
-    drawChara(partner, 1080, 400)
+    // 顔が右端で切れないよう、少し小さくして左へ寄せる（主人公の後ろに半分重ねる）
+    drawChara(partner, 1052, 380)
     ctx.restore()
   }
   if (hero) drawChara(hero, partner ? 900 : 980, 470)
@@ -138,7 +153,7 @@ export async function drawShareCard(state: GameState, ep: ResultSummary): Promis
   // 右上：総合評価
   ctx.font = `150px ${DISPLAY}`
   ctx.textAlign = 'center'
-  boldText(ctx, ep.rank, 1060, 190, CORAL, 6, 7)
+  boldText(ctx, ep.rank, 1060, 190, RANK_COLOR[ep.rank] ?? '#e6e2d8', 6, 7)
   ctx.font = `900 22px ${ROUND}`
   card(ctx, 1005, 205, 110, 36, CREAM, 18)
   ctx.fillStyle = INK
@@ -164,6 +179,10 @@ export async function drawShareCard(state: GameState, ep: ResultSummary): Promis
   boldText(ctx, 'ワラガク', 60, 152, CORAL, 4, 5)
   const lw = ctx.measureText('ワラガク').width
   boldText(ctx, '！', 60 + lw - 12, 152, CORAL, 4, 5)
+  // 何のゲームかが画像だけで分かるように、副題を添える（URLは入れない）
+  ctx.font = `24px ${MINCHO}`
+  ctx.fillStyle = INK
+  ctx.fillText('とあるお笑い養成所の一年', 60 + lw + 64, 146)
 
   // 名前とコンビ名
   fitFont(ctx, `${name}\u3000${combo}`, ROUND, '900', 38, 640)

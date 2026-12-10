@@ -15,7 +15,11 @@
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800;900&family=Dela+Gothic+One&display=swap" />
+    <!-- 書体のCSSは描画を止めずに読む（届くまでは端末の書体で出る）。Google Fonts が返事をしなくても、画面は先に出る -->
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800;900&family=Dela+Gothic+One&display=swap" media="print" onload="this.media='all'" />
+    <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800;900&family=Dela+Gothic+One&display=swap" /></noscript>
+    <!-- 題字の書体は最初の画面で使うので、先に取りに行く -->
+    <link rel="preload" as="font" type="font/woff2" href="/src/assets/fonts/TsukuhouShogoMin-title.woff2" crossorigin />
     <title>ワラガク！とあるお笑い養成所の一年</title>
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
   </head>

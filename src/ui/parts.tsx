@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { SKILL_BY_ID } from '../game/data/skills'
 import type { Gender, PlayerProfile } from '../game/types'
 import { heroKey, portrait } from './art'
@@ -63,15 +64,70 @@ export function SkillBadge({ id }: { id: string }) {
 }
 
 export function Modal({ title, children, onNext, nextLabel = '次へ' }: { title: string; children: ReactNode; onNext: () => void; nextLabel?: string }) {
-  return (
-    <div className="modal-backdrop">
-      <div className="modal" role="dialog" aria-label={title}>
+  // 育成画面は出るときに動きがつくので、その中に置くと暗幕が画面の途中で切れる。body の直下に出して画面全体を覆う
+  return createPortal(
+    <div className="modal-backdrop" onClick={onNext}>
+      <div className="modal" role="dialog" aria-label={title} onClick={(e) => e.stopPropagation()}>
         <h2>{title}</h2>
         <div className="modal-body">{children}</div>
         <button className="primary" onClick={onNext}>
           {nextLabel}
         </button>
       </div>
+    </div>,
+    document.body,
+  )
+}
+
+// 初めて出てくる言葉に、1回だけ添える短い案内。読んだら（または画面を離れたら）次からは出ない
+const HINT_KEY = 'waragaku_hints_v1'
+function hintSeen(id: string): boolean {
+  try {
+    return (localStorage.getItem(HINT_KEY) ?? '').split(',').includes(id)
+  } catch {
+    return true
+  }
+}
+function markHint(id: string) {
+  try {
+    const cur = (localStorage.getItem(HINT_KEY) ?? '').split(',').filter(Boolean)
+    if (!cur.includes(id)) localStorage.setItem(HINT_KEY, [...cur, id].join(','))
+  } catch {
+    // 保存できない環境では毎回出さない（hintSeen が true を返す）
+  }
+}
+export function Hint({ id, word, children }: { id: string; word: string; children: ReactNode }) {
+  const [open, setOpen] = useState(() => !hintSeen(id))
+  useEffect(() => {
+    if (open) return () => markHint(id)
+  }, [open, id])
+  if (!open) return null
+  return (
+    <div className="hint" role="note">
+      <b>{word}</b>
+      <span>{children}</span>
+      <button
+        className="hint-close"
+        aria-label="案内を閉じる"
+        onClick={(e) => {
+          e.stopPropagation()
+          markHint(id)
+          setOpen(false)
+        }}
+      >
+        ×
+      </button>
+    </div>
+  )
+}
+
+// タイトル画面の3人（高校卒業・大学お笑い・元会社員の主人公が笑っている。OGP画像と同じ顔ぶれ）
+export function TitleCast() {
+  const faces = [portrait('hero_f_circle', 'laugh'), portrait('hero_m', 'laugh'), portrait('hero_m_salaryman', 'laugh')]
+  return (
+    <div className="title-cast" aria-hidden="true">
+      <span className="title-sun" />
+      {faces.map((src, i) => src && <img key={i} className={`tc-${i}`} src={src} alt="" draggable={false} />)}
     </div>
   )
 }

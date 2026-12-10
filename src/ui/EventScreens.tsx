@@ -6,6 +6,7 @@ import type { GameState, StageKind, StageResult } from '../game/types'
 import { AdvScreen } from './Adv'
 import { pushLog } from './log'
 import { NetaPanel } from './NetaPanel'
+import { Hint, SoundToggle } from './parts'
 import { se } from './sound'
 
 export function StoryScreen({ state, eventKey, params, onChoose }: { state: GameState; eventKey: string; params?: Record<string, string | number>; onChoose: (choice: number, text?: string) => void }) {
@@ -60,7 +61,10 @@ export function StageIntro({ state, kind, onPerform, onNeta }: { state: GameStat
   const [edit, setEdit] = useState(false)
   return (
     <div className="screen event">
-      <div className="date small">{dateLabel(state.turn)}</div>
+      <div className="row-between">
+        <div className="date small">{dateLabel(state.turn)}</div>
+        <SoundToggle />
+      </div>
       <article className="card story stage">
         <div className="small">{spec.venue}</div>
         <h1>
@@ -84,6 +88,9 @@ export function StageIntro({ state, kind, onPerform, onNeta }: { state: GameStat
         <NetaPanel state={state} editable={edit} onChange={onNeta} />
       </section>
       {conditionWarning(state) && <p className="warn-note">{conditionWarning(state)}</p>}
+      <Hint id="showcase" word="見せ場">
+        本番の途中で来る、自分の出番。客席の好みを読んで一手を選ぶ（または間を合わせて押す）。ここでの出来が、ウケを大きく左右する。
+      </Hint>
       <button className="primary big" onClick={onPerform}>
         出囃子が鳴る（本番）
       </button>
@@ -107,7 +114,10 @@ export function StageResultView({ result }: { result: StageResult }) {
       <div className="studio">
         <span className="blob" style={{ left: -60, top: 30, width: 220, height: 220, background: 'var(--sun-light)' }} />
         <span className="blob" style={{ right: -70, top: -50, width: 240, height: 240, background: '#ffb52e' }} />
-        <span className="studio-title">{result.title}</span>
+        <span className="studio-head">
+          <span className="studio-title">{result.title}</span>
+          <SoundToggle />
+        </span>
         <span className="dokkan" aria-hidden="true">
           {LEVEL_SOUND[result.level]}
         </span>

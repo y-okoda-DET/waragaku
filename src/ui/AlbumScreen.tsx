@@ -2,6 +2,19 @@ import { KIND_ORDER, KIWAMI_HINT, RIVAL_ENDINGS, ROUTES, type Album } from '../g
 import { ALBUM_SKILLS } from '../game/data/skills'
 import { CAREERS, CAREER_SCENES, openCareers } from '../game/careers'
 import { SkillBadge } from './parts'
+import { portrait } from './art'
+
+// アルバムの丸い写真。まだ見ていない人は黒い影にする
+const CAREER_FACE: Record<string, string> = { fresh: 'hero_m', circle: 'hero_f_circle', salaryman: 'hero_m_salaryman' }
+function Face({ chara, locked }: { chara: string; locked: boolean }) {
+  const src = portrait(chara, locked ? 'normal' : 'smile')
+  if (!src) return null
+  return (
+    <span className={`album-face ${locked ? 'locked' : ''}`} aria-hidden="true">
+      <img src={src} alt="" draggable={false} />
+    </span>
+  )
+}
 
 // 卒業アルバム。見たもの・取ったものを周をまたいで並べ、まだのところは伏せて数だけ見せる
 export function AlbumScreen({ album, onBack }: { album: Album; onBack: () => void }) {
@@ -12,6 +25,11 @@ export function AlbumScreen({ album, onBack }: { album: Album; onBack: () => voi
   const seenOf = (key: string) => picks.filter((p) => p.startsWith(`${key}:`)).length
   return (
     <div className="screen album">
+      <header className="screen-head">
+        <button className="link" onClick={onBack}>
+          ← 戻る
+        </button>
+      </header>
       <section className="card">
         <div className="small">大笑芸能学院</div>
         <h2>卒業アルバム</h2>
@@ -31,6 +49,11 @@ export function AlbumScreen({ album, onBack }: { album: Album; onBack: () => voi
 
       <section className="card">
         <h2>キャラクター</h2>
+        <div className="album-faces">
+          {CAREERS.map((c) => (
+            <Face key={c.id} chara={CAREER_FACE[c.id] ?? 'hero_m'} locked={!openCareers(album.runs).includes(c.id)} />
+          ))}
+        </div>
         <ul className="album-list">
           {CAREERS.map((c, i) => (
             <li key={c.id} className={album.careers.includes(c.id) ? '' : 'locked'}>
@@ -71,6 +94,7 @@ export function AlbumScreen({ album, onBack }: { album: Album; onBack: () => voi
           return (
             <div key={r} className="album-group">
               <h3>
+                <Face chara={r === 'mido' ? 'rival1' : 'rival2'} locked={!seen} />
                 {r === 'mido' ? '御堂' : '真壁'}
                 <span className="small">
                   {seen} / {list.length}
@@ -139,7 +163,7 @@ export function AlbumScreen({ album, onBack }: { album: Album; onBack: () => voi
       </section>
 
       <button className="big" onClick={onBack}>
-        もどる
+        戻る
       </button>
     </div>
   )

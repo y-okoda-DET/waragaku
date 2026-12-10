@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { clearSave, createGame, doStage, endEvents, load, resolveStory, runWeek, save, type NewGameInput } from './game/engine'
+import { clearSave, cloneState, createGame, doStage, endEvents, load, loadView, resolveStory, runWeek, save, type NewGameInput } from './game/engine'
 import { STAT_KEYS, type GameState, type StatKey, type Stats } from './game/types'
 import { CreateScreen } from './ui/CreateScreen'
 import { StageIntro, StageResultView, StoryScreen } from './ui/EventScreens'
@@ -9,10 +9,12 @@ import { ShowcaseScreen } from './ui/ShowcaseScreen'
 import { pickScenes, type Scene } from './game/showcase'
 import { WeekScreen } from './ui/WeekScreen'
 import { AlbumScreen } from './ui/AlbumScreen'
-import { SoundScreen } from './ui/SoundScreen'
+import { ErrorBoundary } from './ui/ErrorBoundary'
+import { HowTo, SoundScreen } from './ui/SoundScreen'
+import { TitleCast } from './ui/parts'
 import { loadAlbum } from './game/album'
 import { STORIES } from './game/events'
-import { startPlaceOf } from './ui/art'
+import { background, portrait, startPlaceOf } from './ui/art'
 import { se, useBgm, type Bgm } from './ui/sound'
 import { track } from './ui/track'
 import { weekInfo } from './game/data/calendar'
@@ -20,14 +22,23 @@ import { weekInfo } from './game/data/calendar'
 // 出来事の場所（その結果の画面を同じ場所から始めるため）
 function storyPlace(s: GameState, key: string, params?: Record<string, string | number>): string | undefined {
   // view が状態に触れても本物に響かないよう、写しで呼ぶ
-  const v = STORIES[key]?.view(structuredClone(s), params ?? {})
+  const v = STORIES[key]?.view(cloneState(s), params ?? {})
   return v && startPlaceOf(v.title, v.place)
 }
 
 // startPlace：その結果を見せる場所（直前の出来事と同じ場所から始める）
 type Popup = { title: string; lines: string[]; dayLines?: number; startPlace?: string } | null
 
+// 画面のどこかで例外が出ても真っ白にしない。「タイトルへ」と「セーブを消して最初から」を出す
 export default function App() {
+  return (
+    <ErrorBoundary>
+      <Game />
+    </ErrorBoundary>
+  )
+}
+
+function Game() {
   const [game, setGame] = useState<GameState | null>(null)
   const [creating, setCreating] = useState(false)
   const [popup, setPopup] = useState<Popup>(null)
@@ -39,9 +50,48 @@ export default function App() {
   const [soundOpen, setSoundOpen] = useState(false)
   const saved = load()
 
+  // 読んでいる途中の結果（会話画面・舞台の結果）も一緒に残す。どの画面でリロードしても、同じ画面から再開できる
   useEffect(() => {
-    if (game) save(game)
+    if (game) save(game, { popup, stageShown })
+  }, [game, popup, stageShown])
+
+  // 題名画面を見ている間に、最初の場面（入学式）の背景と人物の絵を先に取っておく。遅い回線でも、絵が遅れて出ないように
+  useEffect(() => {
+    if (game) return
+    const first = [background('koudou'), portrait('haibara', 'normal'), portrait('haibara', 'smile'), portrait('hero_m', 'normal'), portrait('hero_f', 'normal')]
+    // 1枚ずつ順に取る（細い回線で、最初に要る背景と灰原が後回しにならないように）
+    let stop = false
+    const next = (i: number) => {
+      const url = first[i]
+      if (stop || i >= first.length) return
+      if (!url) return next(i + 1)
+      const img = new Image()
+      img.onload = img.onerror = () => next(i + 1)
+      img.src = url
+    }
+    const t = setTimeout(() => next(0), 300)
+    return () => {
+      stop = true
+      clearTimeout(t)
+    }
   }, [game])
+
+  // 「続きから」：読んでいた結果の画面を出し直す
+  const resume = (s: GameState) => {
+    const view = loadView()
+    setGame(s)
+    setPopup(view?.popup ?? null)
+    setStageShown(!!view?.stageShown && !!s.lastStage)
+  }
+  // 念のための安全網：出来事が残っていないのに出来事の画面にいたら、次へ進める（空の画面で止まらないように）
+  const stuck = !!game && game.phase === 'event' && !game.pending.length && !popup && !(stageShown && game.lastStage)
+  useEffect(() => {
+    if (!stuck || !game) return
+    const next = endEvents(game)
+    setStageShown(false)
+    setGame(next)
+    if (next.weekLog.length) setPopup({ title: 'お知らせ', lines: next.weekLog })
+  }, [stuck, game])
 
   const onWeek = !!game && game.phase === 'week' && !popup && !stageShown
   useEffect(() => {
@@ -115,8 +165,7 @@ export default function App() {
       )
     return (
       <div className="screen title">
-        <span className="blob" style={{ right: -80, top: 40, width: 260, height: 260, background: 'var(--sun)' }} />
-        <span className="blob" style={{ left: -70, bottom: 80, width: 200, height: 200, background: 'var(--coral-light)' }} />
+        <span className="blob" style={{ left: -70, top: 40, width: 200, height: 200, background: 'var(--coral-light)' }} />
         <div className="title-mark">大笑芸能学院</div>
         <h1 className="title-logo">
           ワラガク<span className="bang">！</span>
@@ -131,11 +180,13 @@ export default function App() {
           <br />
           両隣はいなくなっている。
         </p>
+        {/* 笑っている3人。下のボタンに肩が隠れるように置く */}
+        <TitleCast />
         <button className="primary big" onClick={() => setCreating(true)}>
           入学する
         </button>
         {saved && (
-          <button className="big" onClick={() => setGame(saved)}>
+          <button className="big" onClick={() => resume(saved)}>
             続きから（{saved.player.callName}）
           </button>
         )}
@@ -144,9 +195,12 @@ export default function App() {
             卒業アルバム
           </button>
         )}
-        <button className="link" onClick={() => setSoundOpen(true)}>
-          音とクレジット・実況について
-        </button>
+        <div className="title-links">
+          <HowTo />
+          <button className="link" onClick={() => setSoundOpen(true)}>
+            音とクレジット・実況について
+          </button>
+        </div>
         <p className="small center">登場する養成所・事務所・劇場・大会・人物はすべて架空です。</p>
       </div>
     )

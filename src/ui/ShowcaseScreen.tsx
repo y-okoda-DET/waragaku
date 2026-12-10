@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import { AUDIENCE_TASTE, LEAN_LABEL, gradeBlackout, gradeConte, gradeRole, gradeTsukkomi, gradeWord, roleBand, roleDrift, maDuration, needleShake, playerLean, rememberPicks, shuffledOptions, tsukkomiZones, wordHint, type ConteScene, type ConteSetting, type Scene, type ShowcaseGrade, type ShowcasePick, type TsukkomiScene, type WordScene } from '../game/showcase'
+import { AUDIENCE_TASTE, LEAN_LABEL, gradeBlackout, gradeConte, gradeRole, gradeTsukkomi, gradeWord, leanNote, roleBand, roleDrift, maDuration, needleShake, playerLean, rememberPicks, shuffledOptions, tsukkomiZones, wordHint, type ConteScene, type ConteSetting, type Scene, type ShowcaseGrade, type ShowcasePick, type TsukkomiScene, type WordScene } from '../game/showcase'
 import { STAGES, conditionWarning } from '../game/stage'
 import type { GameState, StageKind } from '../game/types'
 import { background, charaKey, heroKey, portrait, type Expr } from './art'
-import { se } from './sound'
+import { SoundToggle } from './parts'
+import { se, useHidden } from './sound'
 
 const GRADE_SOUND: Record<ShowcaseGrade, string> = { great: 'ドッ', good: 'クスッ', miss: 'シーン…' }
 
@@ -31,13 +32,16 @@ export function ShowcaseScreen({ state, kind, scenes, onDone, nextLabel = '続�
     <div className="screen event showcase">
       <div className="row-between">
         <span className="studio-title">{STAGES[kind].title}</span>
-        <span className="sc-step">
-          見せ場 {index + 1} / {scenes.length}
+        <span className="sc-head-right">
+          <SoundToggle />
+          <span className="sc-step">
+            見せ場 {index + 1} / {scenes.length}
+          </span>
         </span>
       </div>
       {scene.conte && <ConteLabel conte={scene.conte} />}
       {warning && (
-        <p className="small center" style={{ color: 'var(--coral)', fontWeight: 900, margin: 0 }}>
+        <p className="small center" style={{ color: 'var(--coral-ink)', fontWeight: 900, margin: 0 }}>
           {warning}
         </p>
       )}
@@ -143,15 +147,17 @@ function WordGame({ state, kind, seed, scene, partner, nextLabel, onDone }: { st
   const grades = options.map((o) => gradeWord(state, kind, o.flavor))
   const taste = AUDIENCE_TASTE[STAGES[kind].audience]
 
+  // タブを隠している間は残り時間を減らさない（電話や通知で時間切れにしない）
+  const hidden = useHidden()
   useEffect(() => {
-    if (picked !== null || timedOut) return
+    if (picked !== null || timedOut || hidden) return
     if (left <= 0) {
       setTimedOut(true)
       return
     }
     const t = setTimeout(() => setLeft((v) => v - 1), 1000)
     return () => clearTimeout(t)
-  }, [left, picked, timedOut])
+  }, [left, picked, timedOut, hidden])
 
   const done = picked !== null || timedOut
   const opt = picked !== null ? options[picked] : null
@@ -185,6 +191,7 @@ function WordGame({ state, kind, seed, scene, partner, nextLabel, onDone }: { st
             <span>
               <b>芸風</b>
               {LEAN_LABEL[playerLean(state)]}
+              <small>（{leanNote(state, kind)}）</small>
             </span>
           </div>
           <p className="sc-help">{scene.conte ? `${scene.conte.me}になりきって、ボケで返す。一番ウケるのはどれ？` : 'ボケで返す。今日の客に一番ウケるのはどれ？'}</p>
@@ -210,7 +217,8 @@ function TsukkomiGame({ state, kind, scene, partner, nextLabel, onDone }: { stat
   const [shown, setShown] = useState(0)
   const [ma, setMa] = useState(0)
   const [result, setResult] = useState<{ grade: ShowcaseGrade; label: string } | null>(null)
-  const start = useRef<number | null>(null)
+  // 針が進んだ時間（ミリ秒）。画面が隠れていた間や描画が止まっていた間は数えない
+  const elapsed = useRef(0)
   const zones = tsukkomiZones(state, scene, kind)
   const duration = maDuration(kind)
   const shake = needleShake(state, kind)
@@ -227,9 +235,12 @@ function TsukkomiGame({ state, kind, scene, partner, nextLabel, onDone }: { stat
   useEffect(() => {
     if (typing || result) return
     let raf = 0
+    let last: number | null = null
     const tick = (now: number) => {
-      if (start.current === null) start.current = now
-      const t = (now - start.current) / duration
+      // 1コマで進むのは最大50ミリ秒。タブを隠して戻っても、針は続きから動く
+      if (last !== null) elapsed.current += Math.min(50, now - last)
+      last = now
+      const t = elapsed.current / duration
       // 緊張で針が小刻みに揺れる
       const v = Math.max(0, Math.min(1, t + Math.sin(t * 40) * shake))
       setMa(v)
@@ -291,7 +302,8 @@ function ConteGame({ state, kind, seed, scene, partner, nextLabel, onDone }: { s
   const [beats, setBeats] = useState<{ grade: ShowcaseGrade; label: string }[]>([])
   const [said, setSaid] = useState<string | undefined>()
   const settled = beats.length > beat
-  const next = () => setBeat((b) => b + 1)
+  // 押した時点の山の次へ（同時に2回押されても、山を1つ飛ばさない）
+  const next = () => setBeat(beat + 1)
   // 子の山はこのコールバックを effect の依存に持つので、山が変わるまで同じ関数を渡す
   const record = useCallback((r: { grade: ShowcaseGrade; label: string }) => setBeats((bs) => (bs.length > beat ? bs : [...bs, r])), [beat])
   const pickOpen = useCallback(
@@ -362,15 +374,16 @@ function ConteOpen({ state, kind, seed, scene, result, onPick }: { state: GameSt
   const hint = wordHint(state)
   const grades = options.map((o) => gradeWord(state, kind, o.flavor))
 
+  const hidden = useHidden()
   useEffect(() => {
-    if (result) return
+    if (result || hidden) return
     if (left <= 0) {
       onPick({ grade: 'miss', label: '出だしで固まった' })
       return
     }
     const t = setTimeout(() => setLeft((v) => v - 1), 1000)
     return () => clearTimeout(t)
-  }, [left, result, onPick])
+  }, [left, result, onPick, hidden])
 
   const pick = (i: number) => {
     setPicked(i)
@@ -400,6 +413,7 @@ function ConteOpen({ state, kind, seed, scene, result, onPick }: { state: GameSt
             <span>
               <b>芸風</b>
               {LEAN_LABEL[playerLean(state)]}
+              <small>（{leanNote(state, kind)}）</small>
             </span>
           </div>
           <p className="sc-help">最初の一言・一動作で、どこで誰なのかを見せる。説明セリフは客が冷める。</p>
@@ -431,15 +445,16 @@ function ConteRole({ state, kind, scene, partner, result, onEnd }: { state: Game
     if (result) return
     let raf = 0
     let last: number | null = null
-    let start: number | null = null
+    // 進んだ時間（ミリ秒）。画面が隠れていた間は数えない
+    let el = 0
     let p = 0.3
     const time = { inside: 0, low: 0, high: 0 }
     const phase = Math.random() * 6
     const tick = (now: number) => {
-      if (start === null) start = last = now
-      const dt = Math.min(50, now - last!) / 1000
+      if (last === null) last = now
+      const dt = Math.min(50, now - last) / 1000
       last = now
-      const el = now - start
+      el += dt * 1000
       // 押すと役が濃くなり、離すと素に戻っていく。度胸が低いと勝手に揺れる
       p += ((holding.current ? 0.7 : -0.55) + Math.sin(el * 0.006 + phase) * drift * 5) * dt
       p = Math.max(0, Math.min(1, p))
@@ -497,7 +512,7 @@ function ConteRole({ state, kind, scene, partner, result, onEnd }: { state: Game
 function ConteOchi({ state, kind, scene, partner, result, onEnd }: { state: GameState; kind: StageKind; scene: ConteScene; partner: string; result?: { grade: ShowcaseGrade; label: string }; onEnd: (r: { grade: ShowcaseGrade; label: string }) => void }) {
   const [shown, setShown] = useState(0)
   const [ma, setMa] = useState(0)
-  const start = useRef<number | null>(null)
+  const elapsed = useRef(0)
   const zones = tsukkomiZones(state, { kind: 'tsukkomi', boke: '', tsukkomi: '', center: 0.5 }, kind)
   const duration = maDuration(kind)
   const shake = needleShake(state, kind)
@@ -512,9 +527,11 @@ function ConteOchi({ state, kind, scene, partner, result, onEnd }: { state: Game
   useEffect(() => {
     if (typing || result) return
     let raf = 0
+    let last: number | null = null
     const tick = (now: number) => {
-      if (start.current === null) start.current = now
-      const t = (now - start.current) / duration
+      if (last !== null) elapsed.current += Math.min(50, now - last)
+      last = now
+      const t = elapsed.current / duration
       setMa(Math.max(0, Math.min(1, t + Math.sin(t * 40) * shake)))
       if (t >= 1) onEnd(gradeBlackout(state, kind, null))
       else raf = requestAnimationFrame(tick)

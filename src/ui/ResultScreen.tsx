@@ -93,7 +93,7 @@ export function ResultScreen({ state, onRestart, onAlbum }: { state: GameState; 
             <div className="me-name">{state.player.name}</div>
             {state.comboName && <div className="combo">「{state.comboName}」</div>}
           </div>
-          <div className="rank">{ep.rank}</div>
+          <div className={`rank rank-${ep.rank}`}>{ep.rank}</div>
         </div>
         <div className="result-title">
           <span className="small">称号</span>

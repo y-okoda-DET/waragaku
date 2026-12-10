@@ -32,6 +32,8 @@ export function setSound(patch: Partial<Settings>) {
     // 同上
   }
   applyVolumes()
+  // 音なしの間は曲を読み込まない。音ありに戻したときに、流したい曲を読み込んで鳴らす
+  void sync()
   listeners.forEach((f) => f())
 }
 
@@ -83,8 +85,24 @@ function unlock() {
     applyVolumes()
     for (const n of ['tap', 'decide']) void buffer(`se_${n}`)
   }
-  if (ctx.state !== 'running') void ctx.resume()
+  if (ctx.state !== 'running' && !document.hidden) void ctx.resume()
   sync()
+}
+
+// タブを隠したら音を止め、戻ったら続きから鳴らす（電話や別のタブに移ったときに鳴り続けないように）
+function onVisibility() {
+  if (!ctx) return
+  if (document.hidden) void ctx.suspend()
+  else void ctx.resume()
+}
+
+// 画面が隠れているか。見せ場のタイマーや針を止めるのに使う
+function subscribeHidden(f: () => void) {
+  document.addEventListener('visibilitychange', f)
+  return () => document.removeEventListener('visibilitychange', f)
+}
+export function useHidden(): boolean {
+  return useSyncExternalStore(subscribeHidden, () => document.hidden)
 }
 
 // ボタンの音は、画面ごとに書かずにまとめて鳴らす。選択肢と大きいボタンは決定音、それ以外は軽い音
@@ -100,6 +118,7 @@ if (typeof window !== 'undefined') {
   window.addEventListener('pointerdown', unlock, true)
   window.addEventListener('keydown', unlock, true)
   window.addEventListener('click', onClick, true)
+  document.addEventListener('visibilitychange', onVisibility)
 }
 
 // 流したい曲（画面が決める）と、いま流れている曲
@@ -136,6 +155,13 @@ async function start(name: string, file: string, level: number): Promise<Track |
 async function sync() {
   if (!ctx) return
   const id = ++syncing
+  // 音なしのときは曲を取りに行かない（通信量を使わない）。鳴っている曲は止める
+  if (!settings.on) {
+    stop(curBgm)
+    stop(curAmb)
+    curBgm = curAmb = null
+    return
+  }
   if (curBgm?.name !== (wantBgm ?? '')) {
     stop(curBgm)
     curBgm = null

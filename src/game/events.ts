@@ -7,7 +7,7 @@ import { SENPAI_STORIES } from './senpaiEvents'
 import { CAREER_STORIES, nyugakuLines, ohayoReply } from './careers'
 import { CARDS } from './data/cards'
 import { PARTNER_CANDIDATES } from './data/people'
-import { clamp, count, gain, has, kk, push, story, yen } from './core'
+import { clamp, count, gain, has, honor, kk, push, story, yen } from './core'
 import { makePartner, splitUp } from './partner'
 import type { Rng } from './rng'
 import type { GameState } from './types'
@@ -44,6 +44,22 @@ function debtHelpers(s: GameState) {
   const savior = s.seniors.find((x) => x.like >= GIFT_LIKE - 5 && x.respect >= GIFT_RESPECT)
   const friend = savior ? undefined : s.seniors.find((x) => x.like >= 50)
   return { savior, friend }
+}
+
+// ネタ見せの並び方。最初の2回は4択で選び、3回目からは前回と同じ並び方が既定になる（engine.ts の queueUp）
+export const QUEUE_LABEL = ['2時間前から最前列に並ぶ', '1時間前に並ぶ', 'ギリギリに行く', 'わざと列の後ろに並ぶ']
+const QUEUE_HINT: (string | undefined)[] = ['体調−・講師の機嫌＋', '体調−', undefined, '見てもらえないかも']
+export function applyQueue(s: GameState, c: number, rng: Rng): void {
+  s.flags.queue_seen = true
+  s.queueChoice = (['early2', 'early1', 'late', 'last'] as const)[c]
+  s.counters.queue_n = (s.counters.queue_n ?? 0) + 1
+  s.counters.queue_last = c
+  if (c === 0) s.condition = clamp(s.condition - 10)
+  if (c === 1) s.condition = clamp(s.condition - 4)
+  if (has(s, 'chikoku') && c >= 2 && rng.chance(0.3)) {
+    s.queueChoice = 'last'
+    s.weekLog.push('寝坊した。着いた頃には列が階段の下まで伸びていた。')
+  }
 }
 
 export const STORIES: Record<string, StoryDef> = {
@@ -131,31 +147,36 @@ export const STORIES: Record<string, StoryDef> = {
     },
   },
   queue: {
-    view: (s) => ({
-      title: 'ネタ見せの順番',
-      // 2回目からは1行だけ【読む量を減らす】
-      lines: s.flags.queue_seen
-        ? ['ナレーション：今月もネタ見せの日。列はもう廊下に伸びている。']
-        : [
-            'ナレーション：ネタ見せは並んだ順。授業時間内に見てもらえるのは12組前後。',
-            '灰原（ふつう）「後ろの方ほど、辻堂さんの機嫌が悪なるで。8組目くらいから“おもんない”の“お”しか言わへん」',
-          ],
-      choices: [
-        { reply: '灰原（驚き）「早っ。私より先に来てるやん。鍵、まだ開いてへんで」', label: '2時間前から最前列に並ぶ', hint: '体調−・講師の機嫌＋' },
-        { reply: '灰原（ふつう）「1時間前は、だいたい6番目くらいやな」', label: '1時間前に並ぶ', hint: '体調−' },
-        { reply: '灰原（ふつう）「ギリギリの人は、辻堂さんの“お”を聞くことになるで」', label: 'ギリギリに行く' },
-        { reply: '灰原（考え中）「わざと後ろ？ ……辻堂さんが疲れて笑うの狙いか。たまに効くねん、それ」', label: 'わざと列の後ろに並ぶ', hint: '見てもらえないかも' },
-      ],
-    }),
-    resolve: (s, c, rng) => {
-      s.flags.queue_seen = true
-      s.queueChoice = (['early2', 'early1', 'late', 'last'] as const)[c]
-      if (c === 0) s.condition = clamp(s.condition - 8)
-      if (c === 1) s.condition = clamp(s.condition - 4)
-      if (has(s, 'chikoku') && c >= 2 && rng.chance(0.3)) {
-        s.queueChoice = 'last'
-        s.weekLog.push('寝坊した。着いた頃には列が階段の下まで伸びていた。')
+    view: (s, p) => {
+      // 3回目からは、前回と同じ並び方が既定。変えたいときだけ4択を開く
+      if (p.again !== undefined)
+        return {
+          title: 'ネタ見せの順番',
+          lines: ['ナレーション：今月もネタ見せの日。列はもう廊下に伸びている。'],
+          choices: [{ label: `いつもどおり、${QUEUE_LABEL[Number(p.again)]}`, hint: QUEUE_HINT[Number(p.again)] }, { label: '並び方を変える' }],
+        }
+      return {
+        title: 'ネタ見せの順番',
+        // 2回目からは1行だけ【読む量を減らす】
+        lines: s.flags.queue_seen
+          ? ['ナレーション：今月もネタ見せの日。列はもう廊下に伸びている。']
+          : [
+              'ナレーション：ネタ見せは並んだ順。授業時間内に見てもらえるのは12組前後。',
+              '灰原（ふつう）「後ろの方ほど、辻堂さんの機嫌が悪なるで。8組目くらいから“おもんない”の“お”しか言わへん」',
+            ],
+        choices: [
+          { reply: '灰原（驚き）「早っ。私より先に来てるやん。鍵、まだ開いてへんで」', label: QUEUE_LABEL[0], hint: QUEUE_HINT[0] },
+          { reply: '灰原（ふつう）「1時間前は、だいたい6番目くらいやな」', label: QUEUE_LABEL[1], hint: QUEUE_HINT[1] },
+          { reply: '灰原（ふつう）「ギリギリの人は、辻堂さんの“お”を聞くことになるで」', label: QUEUE_LABEL[2] },
+          { reply: '灰原（考え中）「わざと後ろ？ ……辻堂さんが疲れて笑うの狙いか。たまに効くねん、それ」', label: QUEUE_LABEL[3], hint: QUEUE_HINT[3] },
+        ],
       }
+    },
+    resolve: (s, c, rng, p) => {
+      if (p.again === undefined) applyQueue(s, c, rng)
+      else if (c === 0) applyQueue(s, Number(p.again), rng)
+      // 「並び方を変える」：4択を、ネタ見せの前に差し込む
+      else s.pending.unshift({ type: 'story', key: 'queue', params: { full: 1 } })
     },
   },
   orei: {
@@ -344,7 +365,7 @@ export const STORIES: Record<string, StoryDef> = {
           ? s.player.background === 'circle'
             ? '御堂（笑い）「1分なら、フリとオチだけで足りる。学生大会の予選と同じ尺だね。……君らの名前、3つ後ろ」'
             : s.player.background === 'salaryman'
-              ? `御堂（笑い）「1分なら、フリとオチだけで足りるよ。……${s.player.callName}さんたちの名前、予選の3つ後ろだね」`
+              ? `御堂（笑い）「1分なら、フリとオチだけで足りるよ。……${honor(s.player.callName, 'さん')}たちの名前、予選の3つ後ろだね」`
               : '御堂（笑い）「1分なら、フリとオチだけで足りる。……君らの名前、予選の3つ後ろだね」'
           : s.player.background === 'circle'
             ? '真壁（ふつう）「……決勝で。知らない客の前で」'
