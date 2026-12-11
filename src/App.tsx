@@ -296,6 +296,7 @@ function Game() {
         intro={fresh}
         gains={gains}
         onNeta={setGame}
+        onSave={() => save(game, { popup: null, stageShown: false, showcase: null })}
         onRun={(d, n, label) => guard(() => apply(runWeek(game, d, n), label, true))}
       />
     )

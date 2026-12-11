@@ -94,12 +94,15 @@ type Props = {
   // label は会話画面の左上に出す、選んだ予定の名前
   onRun: (d: DayAction, n: NightAction, label: string) => void
   onNeta: (s: GameState) => void
+  // 「セーブ」ボタン。いまの状態を端末に残し、残せたかどうかを返す（進むたびの自動保存とは別に、自分の手で確かめられるように）
+  onSave: () => boolean
   // 週が変わって初めて開いたとき：暗転して日付カードをめくり、上がった能力を光らせる
   intro?: boolean
   gains?: Partial<Record<StatKey, number>>
 }
 
-export function WeekScreen({ state, onRun, onNeta, intro = false, gains = {} }: Props) {
+export function WeekScreen({ state, onRun, onNeta, onSave, intro = false, gains = {} }: Props) {
+  const [saved, setSaved] = useState<boolean | null>(null)
   // 開いたときの演出は最初の1回だけ（あとで props が変わっても続けない）
   const [first] = useState(() => ({ intro, gains }))
   // 「動きを減らす」設定の端末では幕を出さず、すぐ育成画面を見せる（何もない画面で待たせない）
@@ -228,6 +231,9 @@ export function WeekScreen({ state, onRun, onNeta, intro = false, gains = {} }: 
           <SoundToggle />
           <button className="adv-log-btn" onClick={() => setLog(true)}>
             ログ
+          </button>
+          <button className="adv-log-btn" onClick={() => setSaved(onSave())}>
+            セーブ
           </button>
           <div className="money-box">
             <div className={`money ${state.money < 20000 ? 'low' : ''}`}>¥{state.money.toLocaleString()}</div>
@@ -384,6 +390,18 @@ export function WeekScreen({ state, onRun, onNeta, intro = false, gains = {} }: 
       {sheet === 'neta' && (
         <Modal title="ネタ帳" onNext={() => setSheet(null)} nextLabel="閉じる">
           <NetaPanel state={state} editable onChange={onNeta} />
+        </Modal>
+      )}
+      {saved !== null && (
+        <Modal title={saved ? 'セーブしました' : 'セーブできませんでした'} onNext={() => setSaved(null)} nextLabel="閉じる">
+          {saved ? (
+            <>
+              <p>{weekLabel(state.turn)}まで、この端末に残しました。このまま閉じても、題名画面の「続きから」で続きを遊べます。</p>
+              <p className="small">ボタンを押さなくても、進むたびに自動で残しています。残るのは、この端末のこのブラウザだけです。</p>
+            </>
+          ) : (
+            <p>この端末では、続きを残せません。プライベートブラウズを切るか、端末の空きを増やしてから、もう一度押してください。</p>
+          )}
         </Modal>
       )}
       {sheet === 'roster' && (

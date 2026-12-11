@@ -2992,3 +2992,14 @@ button.stat.weak:active:not(:disabled) { background: var(--coral-light); }
 .why-row.sub { border-top: none; padding-top: 0; font-size: 12px; }
 .why-row.sub span { padding-left: 1em; }
 .why-row.sub b { color: var(--sub); }
+/* 「セーブ」ボタンを足したぶん、育成画面の見出しの間を詰める（日付が ♪ に重ならないように） */
+.week .week-head-right { gap: 5px; }
+.week .week-head-right .adv-log-btn { padding-left: 8px; padding-right: 8px; }
+@media (max-width: 430px) {
+  .week .week-head .date { font-size: 20px; }
+}
+@media (max-width: 350px) {
+  .week .week-head .date { font-size: 14px; }
+  .week .week-head-right { gap: 3px; }
+  .week .week-head-right .adv-log-btn { padding-left: 6px; padding-right: 6px; font-size: 11px; }
+}

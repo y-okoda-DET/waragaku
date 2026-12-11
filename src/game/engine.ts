@@ -941,12 +941,15 @@ export interface ResumeView {
   showcase?: { at: string; picks: unknown[]; conte?: unknown } | null
 }
 
-export function save(s: GameState, view?: ResumeView): void {
+// 残せたら true。育成画面の「セーブ」ボタンは、この答えで「残せた／残せなかった」を出し分ける
+export function save(s: GameState, view?: ResumeView): boolean {
   try {
     // 印は「何も出していない」ときも書く（印のない古いセーブと区別するため）
     localStorage.setItem(SAVE_KEY, JSON.stringify(view ? { ...s, resume: { popup: view.popup ?? null, stageShown: !!view.stageShown, showcase: view.showcase ?? null } } : s))
+    return true
   } catch {
     // 保存できない環境でも遊べるようにする
+    return false
   }
 }
 
