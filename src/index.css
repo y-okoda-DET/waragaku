@@ -3003,3 +3003,34 @@ button.stat.weak:active:not(:disabled) { background: var(--coral-light); }
   .week .week-head-right { gap: 3px; }
   .week .week-head-right .adv-log-btn { padding-left: 6px; padding-right: 6px; font-size: 11px; }
 }
+/* 「入学する」の直後に出す、セーブの注意。黒い画面に白い字。どこを押しても進む */
+.save-notice {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: stretch;
+  gap: 18px;
+  width: 100%;
+  margin: 0;
+  padding: 32px max(28px, calc(50vw - 200px));
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  background: #000;
+  color: #fff;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.9;
+  text-align: left;
+  animation: save-notice-in 0.6s ease both;
+}
+.save-notice > span { display: block; }
+.save-notice:active:not(:disabled) { transform: none; box-shadow: none; }
+.save-notice-head { font-size: 13px; letter-spacing: 0.2em; color: #bbb; text-align: center; margin-bottom: 6px; }
+.save-notice-tap { font-size: 12px; color: #999; text-align: center; margin-top: 14px; }
+@keyframes save-notice-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .save-notice { animation: none; } }

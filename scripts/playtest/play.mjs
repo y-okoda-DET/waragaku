@@ -32,6 +32,7 @@ await page.waitForSelector('.title')
 await page.waitForTimeout(600)
 await shoot('title')
 await page.click('text=入学する')
+await page.click('.save-notice') // セーブの注意（黒い画面）を読んで進む
 await page.waitForSelector('text=入学願書')
 await page.fill('input >> nth=0', O.name)
 await page.fill('input >> nth=1', O.call)

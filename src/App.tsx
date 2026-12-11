@@ -45,6 +45,8 @@ export default function App() {
 function Game() {
   const [game, setGame] = useState<GameState | null>(null)
   const [creating, setCreating] = useState(false)
+  // 「入学する」を押した直後に1度、黒い画面でセーブの注意を出す（読んで押すと入学願書へ）
+  const [noticeRead, setNoticeRead] = useState(false)
   const [popup, setPopup] = useState<Popup>(null)
   const [stageShown, setStageShown] = useState(false)
   const [scenes, setScenes] = useState<Scene[] | null>(null)
@@ -180,13 +182,37 @@ function Game() {
   if (albumOpen) return <AlbumScreen album={loadAlbum()} onBack={() => setAlbumOpen(false)} />
 
   if (!game) {
+    if (creating && !noticeRead)
+      return (
+        <button className="save-notice" onClick={() => setNoticeRead(true)}>
+          <span className="save-notice-head">セーブについて</span>
+          {canSave() ? (
+            <>
+              <span>このゲームは、進むたびに自動でセーブします。</span>
+              <span>育成画面の上の「セーブ」を押すと、その場でも残せます。</span>
+              <span>記録が残るのは、この端末の、このブラウザだけです。ほかの端末には引き継げません。</span>
+              <span>プライベートブラウズで遊んだり、ブラウザの履歴やサイトのデータを消したりすると、記録は消えます。</span>
+            </>
+          ) : (
+            <>
+              <span>この端末では、いま記録を残せません。閉じると最初からになります。</span>
+              <span>プライベートブラウズを切るか、ふだんのブラウザで開き直すと、進むたびに自動でセーブされます。</span>
+            </>
+          )}
+          <span className="save-notice-tap">タップで進む</span>
+        </button>
+      )
     if (creating)
       return (
         <CreateScreen
           runs={loadAlbum().runs}
-          onBack={() => setCreating(false)}
+          onBack={() => {
+            setCreating(false)
+            setNoticeRead(false)
+          }}
           onStart={(input: NewGameInput) => {
             setCreating(false)
+            setNoticeRead(false)
             setGame(createGame(input))
             track(`start-${input.background ?? 'fresh'}-${input.style}`)
           }}
