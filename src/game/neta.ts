@@ -15,12 +15,14 @@ export const AUDIENCE_TASTE: Record<Audience, { lean: Kata; label: string; who: 
 // 札の点。どの札も素点は同じ。型が客に合えば相性、展開の札は舞台にかけるほど練りが乗り、続けてかけると飽きられる
 export const NETA = {
   base: 5, // 札1枚の素点（3枚で15。札に数字があった頃の、入学のときの札より少し低い。相性と練りで上に行く）
-  fit: 3, // 型が客の好みと同じ札1枚につき
+  fit: 3, // 型が客の好みと同じツカミ・オチの札1枚につき
+  fitTenkai: 6, // 型が客の好みと同じ展開の札（見せ場の題材そのものなので重い）
   neri: 2, // 展開の札を1回舞台にかけるごとに
   neriMax: 3, // 練りが乗る回数の上限（十八番で頭打ち）
   ohako: 3, // この回数から「十八番」
   bored: 6, // 飽きられたときの減点
-  swap: 3, // 札を1枚替えるごとに下がる完成度
+  swap: 3, // 展開の札を替えると下がる完成度（題材を替えたら合わせ直す）
+  swapSide: 1, // ツカミ・オチの札を替えると下がる完成度（入りと締めの差し替えは軽い）
 }
 
 export const SLOTS: CardSlot[] = ['tsukami', 'tenkai', 'ochi']
@@ -70,6 +72,10 @@ export function isBored(state: GameState, kind: StageKind, id: string | null | u
   return false
 }
 
+// 型が客に合ったときの点（枠ごと）と、札を替える手間（枠ごと）
+export const fitOf = (slot: CardSlot) => (slot === 'tenkai' ? NETA.fitTenkai : NETA.fit)
+export const swapCost = (slot: CardSlot) => (slot === 'tenkai' ? NETA.swap : NETA.swapSide)
+
 export interface NetaPoints {
   base: number
   fit: number
@@ -81,7 +87,7 @@ export interface NetaPoints {
 // ネタ帳の点。舞台の点の「ネタ」の部分
 export function netaPoints(state: GameState, kind: StageKind): NetaPoints {
   const base = SLOTS.filter((s) => netaCard(state, s)).length * NETA.base
-  const fit = SLOTS.filter((s) => fits(state, s, kind)).length * NETA.fit
+  const fit = SLOTS.filter((s) => fits(state, s, kind)).reduce((a, s) => a + fitOf(s), 0)
   const id = state.neta.cards.tenkai
   const neri = id ? (has(state, 'izumi') ? NETA.neriMax : Math.min(usesOf(state, id), NETA.neriMax)) * NETA.neri : 0
   // 門出の決勝で予選と同じ題材は、客席の全員がさっき見たばかり（倍の減点）
@@ -145,9 +151,11 @@ export function cardRead(state: GameState, card: Card, kind?: StageKind): { kata
   }
 }
 
-// 新しい札を手に入れたときの一言（どんなネタか、何に効くか）
-export function cardIntro(card: Card, style: GameState['player']['style']): string {
-  const where = card.slot === 'tenkai' ? `展開の札。見せ場の題材は「${cardTopic(card, style)}」` : card.slot === 'tsukami' ? 'ツカミの札。最初の見せ場に効く' : 'オチの札。最後の見せ場に効く'
-  const who = (Object.values(AUDIENCE_TASTE).filter((t) => t.lean === card.kata).map((t) => t.who)).join('・')
-  return `${where}。型は${KATA_LABEL[card.kata]}（${who}向き）。${card.blurb}`
+// 新しい札を手に入れたときの紹介。週の記録に3行で出す（何の札か／型と、向く客／札の一言）
+export function cardIntro(card: Card, style: GameState['player']['style']): string[] {
+  const where = card.slot === 'tenkai' ? `展開の札。見せ場の題材は「${cardTopic(card, style)}」。` : card.slot === 'tsukami' ? 'ツカミの札。最初の見せ場に効く。' : 'オチの札。最後の見せ場に効く。'
+  const who = Object.values(AUDIENCE_TASTE).filter((t) => t.lean === card.kata).map((t) => t.who).join('と')
+  // 名前がかぎかっこで始まる札（「もうええわ」）は、かぎを重ねない
+  const name = card.name.startsWith('「') ? card.name : `「${card.name}」`
+  return [`${name}は、${where}`, `型は${KATA_LABEL[card.kata]}。${who}に向く。`, card.blurb]
 }

@@ -149,7 +149,8 @@ describe('バランスの目安', () => {
 describe('10月からの発展イベント', () => {
   it('行事が毎週あっても、仲の良い相手の3段目まで届く', () => {
     let reached = 0
-    for (let seed = 1; seed <= 10; seed++) {
+    // 20周で見る（10周だと、数値を合わせ直すたびに乱数の並びで4〜6周の間を揺れる。60周で数えると半分強が届く）
+    for (let seed = 1; seed <= 20; seed++) {
       let s = createGame({ name: 'a', callName: 'a', role: 'boke', style: 'manzai', seed })
       tie(s, 'tsujido', 80)
       s = endEvents(drainEvents(s))
@@ -160,7 +161,7 @@ describe('10月からの発展イベント', () => {
       }
       if ((s.counters.dev_tsujido ?? 0) >= 3) reached++
     }
-    expect(reached).toBeGreaterThanOrEqual(5)
+    expect(reached).toBeGreaterThanOrEqual(8)
   })
 })
 

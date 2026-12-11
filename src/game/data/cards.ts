@@ -29,14 +29,14 @@ export const CARDS: Card[] = [
   { id: 'k_tendon', name: '天丼（くり返し）', slot: 'tenkai', style: 'both', kata: 'beta', topic: { manzai: '何を聞いてもオカン', conte: '同じことを何度も言う人' }, blurb: '同じボケを重ねる。3回目に客が先に笑う。' },
   { id: 'k_kanchigai', name: '勘違いが広がる', slot: 'tenkai', style: 'conte', kata: 'oudou', topic: '段取りの食い違い', blurb: '小さな食い違いが、止まらなくなる。コントの定石。' },
   { id: 'k_intelli', name: '英単語と歴史のボケ', slot: 'tenkai', style: 'manzai', kata: 'shuru', topic: '学校の勉強', blurb: '授業で習ったことを、まじめな顔でまちがえる。', tags: ['niche', 'word'] },
-  { id: 'k_kyousei', name: '強めの設定ボケ', slot: 'tenkai', style: 'conte', kata: 'shuru', topic: 'ありえない持ち場の人', blurb: '設定そのものがボケ。乗れた客だけが笑う。', tags: ['niche'] },
+  { id: 'k_kyousei', name: '強めの設定ボケ', slot: 'tenkai', style: 'conte', kata: 'shuru', topic: '持ち場に向いていない人', blurb: '持ち場の人が、いちばん向いていない。乗れた客だけが笑う。', tags: ['niche'] },
   { id: 'k_wordsen', name: 'ワード勝負', slot: 'tenkai', style: 'manzai', kata: 'shuru', topic: 'ひと言で刺す大喜利', blurb: '一言の切れ味だけで勝負する。', tags: ['word'] },
-  { id: 'k_iiwake', name: '言い訳が長くなる', slot: 'tenkai', style: 'both', kata: 'oudou', topic: { manzai: '遅刻と借金の言い訳', conte: '言い訳をする人' }, blurb: '責められた側が、言い訳で話を広げていく。' },
+  { id: 'k_iiwake', name: '言い訳が長くなる', slot: 'tenkai', style: 'both', kata: 'oudou', topic: { manzai: '遅刻と借金の言い訳', conte: '言い訳と開き直り' }, blurb: '責められた側が、言い訳で話を広げていく。' },
   { id: 'k_densha', name: '電車の中コント', slot: 'tenkai', style: 'conte', kata: 'beta', topic: '乗りもの', blurb: '電車、タクシー、観覧車。乗ったら降りられない。' },
   { id: 'k_mensetsu', name: '面接コント', slot: 'tenkai', style: 'conte', kata: 'oudou', topic: '面接と会社', blurb: '聞く側と答える側。コントの基本の形。' },
   { id: 'k_noritsukkomi', name: 'ノリツッコミ', slot: 'tenkai', style: 'manzai', kata: 'beta', topic: '乗ってから自分でツッコむ', blurb: '一度乗ってから、自分で落とす。', tags: ['body'] },
   { id: 'k_rule', name: 'ルール説明が狂う', slot: 'tenkai', style: 'both', kata: 'shuru', topic: { manzai: '遊びのルール説明', conte: '説明がおかしい人' }, blurb: '説明がだんだんおかしくなる。本人だけが真顔。', tags: ['niche'] },
-  { id: 'k_hayakuchi', name: '早口でまくし立てる', slot: 'tenkai', style: 'manzai', kata: 'oudou', topic: '家と地元の自慢', blurb: '息つぎなしで畳みかける。技術で笑わせる。', tags: ['word'] },
+  { id: 'k_hayakuchi', name: '早口でまくし立てる', slot: 'tenkai', style: 'manzai', kata: 'oudou', topic: '自慢ばなし', blurb: '自慢を畳みかけて、最後のひとつで落とす。', tags: ['word'] },
   { id: 'k_jijiboke', name: '時事の言い換え', slot: 'tenkai', style: 'manzai', kata: 'oudou', topic: '値上げと暑さとスマホ払い', blurb: '世の中の話を、自分の暮らしの小ささに引き寄せる。', tags: ['jiji', 'word'] },
   { id: 'k_sekaikan', name: '世界観の積み上げ', slot: 'tenkai', style: 'conte', kata: 'shuru', topic: '少しだけ変な店', blurb: '小さなおかしさを積んで、気づけば別の世界にいる。', tags: ['niche'] },
   // オチ（最後の見せ場に効く）
@@ -69,9 +69,11 @@ const STARTERS: Record<Style, string[]> = {
   conte: ['t_jikoshoukai', 't_settei', 'k_konbini', 'k_mensetsu', 'o_shitsurei', 'o_hanten'],
 }
 // 入学のときに組んであるネタ（先輩の台詞の「入学のときのまま」の判定にも使う）
+// 3枚とも王道。学校で最初に習うのは型で、最初のネタ見せ（講師＝王道好み）はそのままで合う。
+// 年の山場の客（一般のお客さん＝ベタ好み）には合わないので、持っているベタの札をいつ練るかが1年の計画になる
 export const FIRST_NETA: Record<Style, Record<CardSlot, string>> = {
-  manzai: { tsukami: 't_jikoshoukai', tenkai: 'k_aruaru', ochi: 'o_mouee' },
-  conte: { tsukami: 't_jikoshoukai', tenkai: 'k_konbini', ochi: 'o_hanten' },
+  manzai: { tsukami: 't_aisatsu', tenkai: 'k_shabekuri', ochi: 'o_kimetsukkomi' },
+  conte: { tsukami: 't_settei', tenkai: 'k_mensetsu', ochi: 'o_hanten' },
 }
 // 経歴でもらう札が自分の芸風で使えないときの、代わりの札
 const SWAP: Record<string, string> = { k_intelli: 'k_kyousei', t_kyakuijiri: 't_kodougu', t_mitame: 't_kodougu', k_shabekuri: 'k_mensetsu', o_mouee: 'o_shitsurei', k_konbini: 'k_shabekuri', o_hanten: 'o_kimetsukkomi', t_settei: 't_aisatsu' }

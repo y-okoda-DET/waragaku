@@ -234,7 +234,7 @@ function play(seed: number, p: Player) {
 
 // DECK=0〜3 で、札選びの上手さだけを全員そろえて比べられる
 const DECK = process.env.DECK !== undefined ? (Number(process.env.DECK) as Deck) : undefined
-for (const k of ['base', 'fit', 'neri', 'bored'] as const) if (process.env[`NETA_${k.toUpperCase()}`]) NETA[k] = Number(process.env[`NETA_${k.toUpperCase()}`])
+for (const k of ['base', 'fit', 'fitTenkai', 'neri', 'bored', 'swap', 'swapSide'] as const) if (process.env[`NETA_${k.toUpperCase()}`]) NETA[k] = Number(process.env[`NETA_${k.toUpperCase()}`])
 // GEN=6 で、一般のお客さんの舞台（三校・東西・門出）の難しさと、門出の順位の真ん中の点を、まとめてずらして試せる
 if (process.env.GEN) {
   const d = Number(process.env.GEN)
@@ -275,6 +275,8 @@ for (const [name, player] of Object.entries(POLICIES)) {
     let afford = 0
     let finals = 0
     let wins = 0
+    const kl: Record<string, number[]> = {}
+    const gr = [0, 0, 0]
     const routes: Record<string, number> = {}
     for (let i = 1; i <= N; i++) {
       const s = play(i, player)
@@ -293,6 +295,8 @@ for (const [name, player] of Object.entries(POLICIES)) {
       for (const h of s.stageHistory) {
         ;(sc[h.kind] ??= []).push(h.score)
         lv[h.level]++
+        ;(kl[h.kind] ??= [0, 0, 0, 0])[h.level]++
+        for (const g of h.showcase ?? []) gr[g === 'great' ? 0 : g === 'good' ? 1 : 2]++
         if (h.passed !== undefined) (pass[h.passed ? 1 : 0] += 1)
       }
       for (const k of STAT_KEYS) stat[k] = (stat[k] ?? 0) + s.stats[k] / N
@@ -310,6 +314,7 @@ for (const [name, player] of Object.entries(POLICIES)) {
       `\n   点の幅 ${pct(totals, 0.1)}〜${pct(totals, 0.5)}〜${pct(totals, 0.9)} ｜ 卒業大会の順位 ${pct(grads, 0.1)}〜${pct(grads, 0.5)}〜${pct(grads, 0.9)}位`,
       `\n   舞台の出来 スベり${lv[0]} まばら${lv[1]} ウケ${lv[2]} 爆笑${lv[3]} ｜ 賞レース1回戦通過 ${pass[1]}/${pass[0] + pass[1]}`,
       `\n   舞台の点（真ん中） ` + Object.entries(sc).map(([k, v]) => `${k}${pct(v, 0.5)}`).join(' '),
+      `\n   爆笑率 ` + Object.entries(kl).map(([k, v]) => `${k}${Math.round((v[3] / (v[0] + v[1] + v[2] + v[3])) * 100)}%`).join(' ') + ` ｜ 見せ場 ドッ${Math.round((gr[0] / Math.max(1, gr[0] + gr[1] + gr[2])) * 100)}%`,
       `\n   バイト${baito.toFixed(1)}週 ｜ 「バイトしかない」${must.toFixed(1)}週 ｜ 爆笑の割合${Math.round((lv[3] / (lv[0] + lv[1] + lv[2] + lv[3])) * 100)}% ｜ 合宿費を払えた${afford} 行った${camp} 門出の決勝${finals} 優勝${wins} /${N} ｜ 1年目 ` + Object.entries(routes).map(([k, v]) => `${k}${v}`).join(' '),
     )
   }
@@ -468,9 +473,9 @@ if (process.argv[3] === 'extra') {
     },
     '相方一筋（名コンビねらい）': {
       ...POLICIES.うまい,
-      plan: (s, w) => [must(s) ? { type: 'baito' } : s.condition < 35 && (s.counters.rest ?? 0) < 6 ? { type: 'rest' } : (s.counters.awase ?? 0) < 12 && w % 2 ? { type: 'awase' } : smartDay(s), smartNight(s, w)],
+      plan: (s, w) => [must(s) ? { type: 'baito' } : s.condition < 35 && (s.counters.rest ?? 0) < 6 ? { type: 'rest' } : (s.counters.awase ?? 0) < MEIKONBI.awase && w % 2 ? { type: 'awase' } : smartDay(s), smartNight(s, w)],
       choose: (s, labels, r) => {
-        const i = labels.findIndex((h) => h.includes('関係値'))
+        const i = labels.findIndex((h) => h.includes('相方との関係＋'))
         return i >= 0 ? i : lowFirst(s, labels, r)
       },
     },

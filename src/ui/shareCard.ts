@@ -239,7 +239,8 @@ export async function drawShareCard(state: GameState, ep: ResultSummary): Promis
     type Row = { tag: string; text: string; size: number; weight: string }
     const rows: Row[] = []
     const nameOf = (who: 'me' | 'partner' | 'setting') => (who === 'me' ? state.player.callName : who === 'partner' ? (best.partner ?? '相方') : '')
-    for (const l of best.lines) {
+    // コントの3行（設定・相方のボケ・自分の受け）は、画像では設定を外す（3行までしか入らない。どの舞台かは右上に出ている）
+    for (const l of best.lines.length > 2 ? best.lines.filter((x) => x.who !== 'setting') : best.lines) {
       const me = l.who === 'me'
       const setting = l.who === 'setting'
       const text = bestQuote(l)

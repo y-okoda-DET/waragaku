@@ -1,7 +1,8 @@
+import { turnOf } from '../game/data/calendar'
 import { CARD_BY_ID, KATA_LABEL, usable } from '../game/data/cards'
 import { nextStageOf, setNetaCard } from '../game/engine'
 import { AUDIENCE_TASTE, NETA, SLOTS, SLOT_LABEL, cardRead, crowdKata, netaPoints } from '../game/neta'
-import { scenePreview } from '../game/showcase'
+import { scenePreview, showcaseOutlook } from '../game/showcase'
 import { STAGES } from '../game/stage'
 import type { Card, GameState, StageKind } from '../game/types'
 import { Bar } from './parts'
@@ -26,10 +27,15 @@ function Marks({ state, card, kind }: { state: GameState; card: Card; kind?: Sta
 // ネタ帳。kind：今から立つ舞台（本番前の画面）。無ければ、次の舞台の客を目安に出す
 export function NetaPanel({ state, editable, onChange, kind }: { state: GameState; editable: boolean; onChange: (s: GameState) => void; kind?: StageKind }) {
   const style = state.player.style
+  const firstStage = state.stageHistory.length === 0
   const next = kind ? null : nextStageOf(state)
   const target = kind ?? next?.kind
   const taste = target ? AUDIENCE_TASTE[STAGES[target].audience] : null
   const pts = target ? netaPoints(state, target) : null
+  // 門出は予選と決勝で2本。同じ題材を続けると飽きられるので、前もって言う（育成画面のネタ帳と、予選の本番前）
+  // 練る時間が残っているうちに出す（12月から）
+  const twoTopics = target === 'grad_prelim' || (!kind && state.turn >= turnOf(12, 1) && state.turn <= turnOf(2, 2))
+  const outlook = kind ? showcaseOutlook(state, kind) : null
   return (
     <div className="neta">
       {taste && target && (
@@ -38,6 +44,7 @@ export function NetaPanel({ state, editable, onChange, kind }: { state: GameStat
           {taste.label}
         </p>
       )}
+      {twoTopics && <p className="neta-two">2月の門出は、予選と決勝の2本。同じ題材を続けると飽きられる。展開の札は2つ要る。</p>}
       {SLOTS.map((slot) => {
         const current = CARD_BY_ID[state.neta.cards[slot] ?? '']
         const owned = state.cards.map((id) => CARD_BY_ID[id]).filter((c) => usable(c, style) && c.slot === slot)
@@ -66,6 +73,7 @@ export function NetaPanel({ state, editable, onChange, kind }: { state: GameStat
         <p className="neta-preview">
           <b>見せ場のお題</b>
           {scenePreview(state, kind)}
+          {outlook && <span className="neta-outlook">見通し：{outlook}</span>}
         </p>
       )}
       {pts && target && (
@@ -73,7 +81,7 @@ export function NetaPanel({ state, editable, onChange, kind }: { state: GameStat
           札の点 {pts.total}
           <small>
             （素点{pts.base}
-            {pts.fit ? `・相性＋${pts.fit}` : ''}
+            {pts.fit ? `・客の好み＋${pts.fit}` : ''}
             {pts.neri ? `・練り＋${pts.neri}` : ''}
             {pts.bored ? `・飽き−${-pts.bored}` : ''}）
           </small>
@@ -81,10 +89,17 @@ export function NetaPanel({ state, editable, onChange, kind }: { state: GameStat
       )}
       <Bar label="完成度" value={state.neta.polish} tone={state.neta.polish < 30 ? 'warn' : 'good'} />
       <p className="small">
-        ◎＝型が{target ? `${KATA_LABEL[crowdKata(target)]}好みの客` : '客の好み'}に合う札（1枚＋{NETA.fit}点。ツカミは最初、オチは最後の見せ場が決めやすくなる）。
+        ◎＝{target ? `${KATA_LABEL[crowdKata(target)]}好みの客` : '客の好み'}に型が合う札。{editable ? `札を替えると完成度が下がる（展開 −${NETA.swap}、ツカミ・オチ −${NETA.swapSide}）。` : '完成度は、高いほど噛みにくく、ウケやすい。'}
       </p>
-      <p className="small">展開の札は見せ場の題材。舞台にかけるたび練れて、{NETA.ohako}回で十八番。授業・寄席で2回続けると飽きられる。</p>
-      <p className="small">完成度はネタ合わせで上がる。{editable ? `札を1枚替えるごとに−${NETA.swap}。` : '高いほど噛みにくく、ウケやすい。'}</p>
+      {/* 細かい決まりは畳んでおく（本番前の画面を長くしない）。練り・十八番・飽きは、初めての舞台では出さない（飽きが起きるのは2回目から） */}
+      <details className="neta-rules">
+        <summary>札の決まり</summary>
+        <p className="small">
+          ◎の札は、展開が＋{NETA.fitTenkai}点、ツカミとオチが＋{NETA.fit}点。ツカミは最初、オチは最後の見せ場が決めやすくなる。
+        </p>
+        {!firstStage && <p className="small">展開の札は見せ場の題材。舞台にかけるたび練れて、{NETA.ohako}回で十八番。授業・寄席で2回続けると飽きられる。</p>}
+        <p className="small">完成度はネタ合わせで上がる。高いほど噛みにくく、ウケやすい。</p>
+      </details>
     </div>
   )
 }

@@ -177,6 +177,8 @@ function pickBy<T>(items: readonly T[], seed: string): T {
 export interface Review {
   grades: { key: StatKey; label: string; value: number; grade: Grade }[]
   title: string
+  // 称号の前半と後半（「奇想天外な」「ツッコミ」）。画面で折り返すときは、この切れ目で折る
+  titleParts: [string, string]
   comment: string // 寸評（2〜3文）
   oneLine: string // シェア用の一言
   neighbor: string // 卒業式で隣にいた人
@@ -239,5 +241,5 @@ export function buildReview(s: GameState, rank: string): Review {
 
   const gradeLine = grades.map((g) => `${SHORT[g.key]}${g.grade}`).join(' ')
 
-  return { grades, title, comment, oneLine: close, neighbor, gifts, gradeLine, kodawari: k ? (stance === 'none' ? k : `${k}（${stance === 'kept' ? '守り通した' : stance === 'back' ? '一度曲げて、戻った' : '何度か曲げた'}）`) : undefined }
+  return { grades, title, titleParts: [TITLE_HEAD[top], tail], comment, oneLine: close, neighbor, gifts, gradeLine, kodawari: k ? (stance === 'none' ? k : `${k}（${stance === 'kept' ? '守り通した' : stance === 'back' ? '一度曲げて、戻った' : '何度か曲げた'}）`) : undefined }
 }

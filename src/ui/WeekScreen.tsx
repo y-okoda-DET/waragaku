@@ -7,6 +7,7 @@ import { SKILL_BY_ID } from '../game/data/skills'
 import { LogPanel } from './Adv'
 import { NetaPanel } from './NetaPanel'
 import { Bar, Modal, PlayerAvatar, SkillBadge, SoundToggle } from './parts'
+import { SAMEJIMA_TURN } from '../game/roster'
 import { RosterSheet } from './RosterSheet'
 import { se } from './sound'
 
@@ -14,7 +15,7 @@ const CLASS_LABEL = { none: '-', ume: '梅組', take: '竹組', matsu: '松組' 
 
 type DayKey = DayAction['type']
 const DAY_OPTIONS: { key: DayKey; label: string; hint: string }[] = [
-  { key: 'neta', label: 'ネタ作り', hint: '発想力＋／新しいネタの種' },
+  { key: 'neta', label: 'ネタ作り', hint: '発想力＋／新しい札' },
   { key: 'awase', label: 'ネタ合わせ', hint: '完成度＋' },
   { key: 'jishuren', label: '自主練', hint: '4つから選んで鍛える' },
   { key: 'tetsudai', label: '先輩ライブの手伝い', hint: '先輩に認められる・度胸＋' },
@@ -40,9 +41,9 @@ type Sheet = 'neta' | 'people' | 'skills' | 'roster' | 'stats' | null
 
 // 能力の名前を押すと出る、短い説明（何に効くか）
 const STAT_NOTE: Record<StatKey, string> = {
-  idea: 'ネタの点になる。高いと、ツカミやオチの札が客に合う日に、いちばんいい返しにピンとくる。',
+  idea: 'ネタの点になる。高いと、授業と寄席で、ツカミやオチの札が客に合う日に、いちばんいい返しにピンとくる。',
   word: '漫才の点になる。ツッコミの「ドッ」の間が広がる。',
-  expr: 'コントの点になる。役とツッコミの間が広がり、大舞台で声が届く。',
+  expr: 'コントの点になる。役の帯と、ツッコミの「ドッ」の間が広がる。大舞台で声が届く。',
   guts: '本番で上振れしやすくなる。大舞台で、針が揺れにくい。',
   adlib: 'ネタの点になる。客の好みに合わせた返しが、ドッに届きやすくなる。',
   stamina: '体調が、毎週減りにくくなる。',
@@ -67,6 +68,23 @@ function savePlan(p: LastPlan) {
     localStorage.setItem(PLAN_KEY, JSON.stringify(p))
   } catch {
     // 保存できない環境では、先週と同じは出ない
+  }
+}
+// 名簿を自動で開くのは1周に1度だけ（読み込み直しても、もう開かない）
+const ROSTER_AUTO_KEY = 'waragaku_roster_auto_v1'
+const rosterAutoId = (s: GameState) => `${s.player.name}/${s.roster?.seed ?? ''}`
+function rosterAutoSeen(s: GameState): boolean {
+  try {
+    return localStorage.getItem(ROSTER_AUTO_KEY) === rosterAutoId(s)
+  } catch {
+    return false
+  }
+}
+function markRosterAuto(s: GameState) {
+  try {
+    localStorage.setItem(ROSTER_AUTO_KEY, rosterAutoId(s))
+  } catch {
+    // 保存できない環境では、週の最初に開いたときだけ出る
   }
 }
 const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -107,6 +125,14 @@ export function WeekScreen({ state, onRun, onNeta, intro = false, gains = {} }: 
   // 「バイトしかない」週は昼を選べないので、夜の予定から開く（昼のタブには戻れる）
   const [tab, setTab] = useState<'day' | 'night'>(mustWork ? 'night' : 'day')
   const [sheet, setSheet] = useState<Sheet>(null)
+  // 鮫島の名前が名簿から消えた次の週は、幕が上がったあとに名簿を1度だけ自動で開く（線が引かれたところを見せる。「同期 ◯人」が押せることも伝わる）
+  const [rosterAuto, setRosterAuto] = useState(false)
+  useEffect(() => {
+    if (curtain || !first.intro || state.turn !== SAMEJIMA_TURN + 1 || rosterAutoSeen(state)) return
+    markRosterAuto(state)
+    setRosterAuto(true)
+    setSheet('roster')
+  }, [curtain, first.intro, state])
   const [statKey, setStatKey] = useState<StatKey>('idea')
   const [log, setLog] = useState(false)
 
@@ -144,7 +170,9 @@ export function WeekScreen({ state, onRun, onNeta, intro = false, gains = {} }: 
   // 休むは8回目で出席不足（3月の卒業認定で救済の手伝い）。残り1回になったときだけ見せる
   const restLeft = 8 - (state.counters.rest ?? 0)
   // バイトの札の予告：入らないと、来週は家賃と食費が払えず「バイトしかない」になる
-  const dayTag = (k: DayKey) => (k === 'awase' && state.partner ? `${state.partner.name}と！` : k === 'rest' && restLeft === 1 ? 'あと1回で出席不足' : k === 'baito' && tightNext ? '入らないと来週はバイトだけ' : '')
+  // 注意（出席不足・来週バイトだけ）は、浮かせた札にすると上の段の説明に重なるので、その札の説明の行に出す
+  const dayTag = (k: DayKey) => (k === 'awase' && state.partner ? `${state.partner.name}と！` : '')
+  const dayAlert = (k: DayKey) => (k === 'rest' && restLeft === 1 ? 'あと1回で出席不足' : k === 'baito' && tightNext ? '入らないと来週はバイトだけ' : '')
   // 選んでいるものをもう一度タップしたら、次へ進む
   const pickDay = (k: DayKey) => {
     if (k === 'jishuren') {
@@ -308,9 +336,13 @@ export function WeekScreen({ state, onRun, onNeta, intro = false, gains = {} }: 
                 disabled={!!dayLocked(o.key)}
               >
                 {/* 「生活費が足りない」は上の注意書きに1回出ているので、札を7枚重ねない（薄くするだけ） */}
-                {dayLocked(o.key) ? !mustWork && <span className="tile-tag lock">{dayLocked(o.key)}</span> : dayTag(o.key) && <span className={`tile-tag ${o.key === 'baito' && tightNext ? 'alert' : ''}`}>{dayTag(o.key)}</span>}
+                {dayLocked(o.key) ? !mustWork && <span className="tile-tag lock">{dayLocked(o.key)}</span> : dayTag(o.key) && <span className="tile-tag">{dayTag(o.key)}</span>}
                 <span className="tile-name">{o.label}</span>
-                <span className="tile-hint">{o.key === 'jishuren' && curDay === 'jishuren' ? JISHUREN.find((j) => j.v === kind)!.label : o.hint}</span>
+                {!dayLocked(o.key) && dayAlert(o.key) ? (
+                  <span className="tile-hint alert">{dayAlert(o.key)}</span>
+                ) : (
+                  <span className="tile-hint">{o.key === 'jishuren' && curDay === 'jishuren' ? JISHUREN.find((j) => j.v === kind)!.label : o.hint}</span>
+                )}
               </button>
             ))}
           </div>
@@ -355,8 +387,9 @@ export function WeekScreen({ state, onRun, onNeta, intro = false, gains = {} }: 
         </Modal>
       )}
       {sheet === 'roster' && (
-        <Modal title="同期の名簿" onNext={() => setSheet(null)} nextLabel="閉じる">
-          <RosterSheet state={state} />
+        <Modal title="同期の名簿" onNext={() => { setSheet(null); setRosterAuto(false) }} nextLabel="閉じる">
+          {rosterAuto && <p className="roster-auto">鮫島の升目に、線が引かれた。名簿は、上の「同期 {state.classmates}人」からいつでも開ける。</p>}
+          <RosterSheet state={state} focus={rosterAuto ? 'samejima' : undefined} />
         </Modal>
       )}
       {sheet === 'stats' && (

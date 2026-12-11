@@ -158,7 +158,7 @@ describe('Q-01・Q-03 セーブと再開', () => {
     })!
     expect(r.state.pending).toEqual([{ type: 'story', key: 'taichou' }])
     // 今の版にない札が組んであったら、入学のときの札に戻す（枠を空けたままにしない）
-    expect(r.state.neta.cards.ochi).toBe('o_mouee')
+    expect(r.state.neta.cards.ochi).toBe('o_kimetsukkomi')
     expect(r.state.cards).not.toContain('kieta_fuda')
     expect(r.state.lastStage).toBeNull()
     expect(r.state.weekLog).toEqual([])

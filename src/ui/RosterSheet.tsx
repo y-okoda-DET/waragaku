@@ -31,17 +31,18 @@ const cellLine = (c: RosterCell) => (c.out ? (c.at !== undefined ? `${weekLabel(
 function classNote(s: GameState): { head: string; text: string } {
   const eva = Math.round(s.teacherEval)
   const next = [10, 11, 12, 1].map((m) => turnOf(m, 2)).find((t) => t >= s.turn)
-  const rule = `講師の評価 ${eva}（竹組は35から、松組は55から）`
-  if (s.turn >= TOTAL_TURNS || next === undefined) return { head: `${CLASS_LABEL[s.classRank]}`, text: `組の見直しは、1月で終わった。${rule}` }
+  const rule = `講師の評価（いま${eva}。竹組は35、松組は55から）`
+  if (s.turn >= TOTAL_TURNS || next === undefined) return { head: `${CLASS_LABEL[s.classRank]}`, text: `組の見直しは、1月で終わった。${rule}。` }
   const { month } = weekInfo(next)
   const when = next === s.turn ? '今週の終わり' : `${month}月 第2週の終わり`
-  return { head: s.classRank === 'none' ? '組分けは10月から' : CLASS_LABEL[s.classRank], text: `${s.classRank === 'none' ? '最初の組分け' : '次の見直し'}：${when}。舞台の順位ではなく、${rule}で決まる` }
+  return { head: s.classRank === 'none' ? '組分けは10月から' : CLASS_LABEL[s.classRank], text: `${s.classRank === 'none' ? '最初の組分け' : '次の見直し'}：${when}。決め手は舞台の順位ではなく、${rule}。` }
 }
 
 // 育成画面の「同期 ◯人」から開く板
-export function RosterSheet({ state }: { state: GameState }) {
+// focus：開いたときに選んでおく人（名前のある席の id）。無ければ自分
+export function RosterSheet({ state, focus }: { state: GameState; focus?: string }) {
   const view = useMemo(() => rosterView(state), [state])
-  const [sel, setSel] = useState(view.me)
+  const [sel, setSel] = useState(() => view.named.find((n) => n.id === focus)?.no ?? view.me)
   const cell = view.cells[sel - 1]
   const named = view.named.find((n) => n.no === sel)
   const cls = classNote(state)
@@ -68,10 +69,13 @@ export function RosterSheet({ state }: { state: GameState }) {
         ))}
       </div>
       <p className="roster-note">升目をタップすると、番号と辞めた週が出る。線は、週の変わり目に引かれる。</p>
-      <div className="roster-class">
-        <b>{cls.head}</b>
-        <span>{cls.text}</span>
-      </div>
+      {/* 自動で開いたとき（focus あり。6月）は、上に案内が1つ出ている。組分けの話（10月から）は出さず、板を1画面に収める */}
+      {!focus && (
+        <div className="roster-class">
+          <b>{cls.head}</b>
+          <span>{cls.text}</span>
+        </div>
+      )}
     </div>
   )
 }

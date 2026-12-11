@@ -91,7 +91,8 @@ export function StageIntro({ state, kind, onPerform, onNeta }: { state: GameStat
       <Hint id="showcase" word="見せ場">
         本番の途中で来る、自分の出番。お題は、ネタ帳の「展開」の札から出る。客席の好みを読んで一手を選ぶ（または間を合わせて押す）。ここでの出来が、ウケを大きく左右する。
       </Hint>
-      <button className="primary big" onClick={onPerform}>
+      {/* 画面が長くなっても、本番へ進むボタンは下に出したままにする */}
+      <button className="primary big sticky" onClick={onPerform}>
         出囃子が鳴る（本番）
       </button>
     </div>
@@ -161,8 +162,8 @@ export function StageResultView({ result }: { result: StageResult }) {
         <div className="card why" style={{ marginTop: 12 }}>
           <h2>点数の内訳</h2>
           {result.why.map((w) => (
-            <div key={w.label} className={`why-row${w.label === '合計' ? ' total' : ''}`}>
-              <span>{w.label}</span>
+            <div key={w.label} className={`why-row${w.label === '合計' ? ' total' : w.label === 'ネタ帳' ? ' sub' : ''}`}>
+              <span>{w.label === 'ネタ帳' ? 'うち、ネタ帳' : w.label}</span>
               <b>{w.text}</b>
             </div>
           ))}

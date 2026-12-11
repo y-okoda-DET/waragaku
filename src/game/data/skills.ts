@@ -11,9 +11,9 @@ export interface SkillDef {
 }
 
 export const SKILLS: SkillDef[] = [
-  { id: 'tsukami', name: 'ツカミ名人', kind: 'buki', desc: 'ツカミのネタの種が強くなる' },
-  { id: 'kotoba', name: '言葉選び', kind: 'buki', desc: 'ワード系のネタの種が強くなる' },
-  { id: 'ryousan', name: '量産型', kind: 'buki', desc: 'ネタ作りで完成度が上がりやすい' },
+  { id: 'tsukami', name: 'ツカミ名人', kind: 'buki', desc: 'ツカミの札が強くなる' },
+  { id: 'kotoba', name: '言葉選び', kind: 'buki', desc: '言葉で勝負する札が強くなる' },
+  { id: 'ryousan', name: '量産型', kind: 'buki', desc: 'ネタ作りで発想力が伸びやすい' },
   { id: 'honban', name: '本番に強い', kind: 'buki', desc: '本番でブレが上振れしやすい' },
   { id: 'kamanai', name: '噛まない', kind: 'buki', desc: '本番の事故（噛み・セリフ飛び）が起きにくい' },
   { id: 'koega', name: '声がデカい', kind: 'buki', desc: '大きい会場でウケが落ちない' },
@@ -43,7 +43,7 @@ export const SKILLS: SkillDef[] = [
   { id: 'koukou_sho', name: '高校お笑い賞', kind: 'buki', desc: '高校生の大会で賞を取った。最初から度胸と発想力が高く、先輩にも名前を知られている' },
   // 発展イベントで受け継ぐ特殊能力（data/bonds の人ごとに1つ）
   { id: 'hitorashi', name: '人たらし', kind: 'gift', desc: '同期や先輩と仲良くなりやすい' },
-  { id: 'netacho_oni', name: 'ネタ帳の鬼', kind: 'gift', desc: 'ネタ作りでネタの種を思いつきやすい' },
+  { id: 'netacho_oni', name: 'ネタ帳の鬼', kind: 'gift', desc: 'ネタ作りで新しい札を思いつきやすい' },
   { id: 'gekidan', name: '劇団仕込み', kind: 'gift', desc: '表現力が伸びやすく、大きい会場に強い' },
   { id: 'awasema', name: 'ネタ合わせ魔', kind: 'gift', desc: 'ネタ合わせで完成度が上がりやすく、疲れにくい' },
   { id: 'yomi', name: '講師の読み', kind: 'gift', desc: 'ネタ見せで講師の評価が上がりやすい' },

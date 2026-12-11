@@ -67,7 +67,7 @@ const CANDIDATES: [id: string, name: string, note: string][] = [
   ['hayase', '早瀬', '口が回る'],
 ]
 
-const SAMEJIMA_TURN = turnOf(6, 3) // 「仕切っていた同期」の週。その週の終わりに線が引かれる
+export const SAMEJIMA_TURN = turnOf(6, 3) // 「仕切っていた同期」の週。その週の終わりに線が引かれる
 const NEIGHBOR_TURN = turnOf(8, 4) // 「8月の終わりに辞めてる」（10月の「空いた席」）
 
 // 名前のある席。入学式の並び（出席番号順）と筋が通るように置く
@@ -188,6 +188,13 @@ function settle(s: GameState, stamp: number): { roster: Roster; short: number } 
       }
   }
   return { roster: { seed: rosterSeed(s), out, at }, short }
+}
+
+// 名簿を持たない古いセーブを開いたときに呼ぶ（engine.sanitizeSave）。それまでに辞めた人のぶんを、先に埋めておく
+// （埋めずに週を進めると、それまでの線がぜんぶ「先週引かれた線」になり、鮫島たちの辞めた週も今週になる）
+// 名前のない人の線は「いつか分からない」（-1）、台本で辞めた人は台本の週で残す
+export function backfillRoster(s: GameState): Roster {
+  return settle(s, -1).roster
 }
 
 // 週の終わりに呼ぶ（engine.finishWeek。在籍数を決めたあと）。その週に辞めた人のぶん、線を引いてセーブに残す

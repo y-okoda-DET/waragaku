@@ -22,7 +22,7 @@ const html = `<!doctype html>
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>${css}
 ${extra}</style>
-<div id="root"></div>
+<div id="root"><p style="margin:40vh 24px 0;text-align:center;font:700 16px/1.8 sans-serif;color:#1b1714">ワラガク！<br>読み込んでいます……<br><small style="font-weight:400">（絵を1つのファイルにまとめているので、回線によっては1分ほどかかります）</small></p></div>
 <script type="module">${js}</script>
 `
 fs.writeFileSync(out, html)

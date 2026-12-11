@@ -193,7 +193,12 @@ export const STORIES: Record<string, StoryDef> = {
         return {
           title: 'ネタ見せの順番',
           // 体調が危なくて聞き直すときは、その理由を添える
-          lines: [`ナレーション：${queueHead(s)}`, ...(p.tired ? [`ナレーション：体調がいまいち（${Math.round(s.condition)}）。早く並ぶと、もう一段落ちる。`] : [])],
+          // 1月（最後のネタ見せ）は、門出で題材が2つ要ることを灰原が前もって言う（決勝で初めて知る、をなくす）
+          lines: [
+            `ナレーション：${queueHead(s)}`,
+            ...(p.tired ? [`ナレーション：体調がいまいち（${Math.round(s.condition)}）。早く並ぶと、もう一段落ちる。`] : []),
+            ...(weekInfo(s.turn).month === 1 && !p.tired ? ['灰原（ふつう）「来月の門出は、予選と決勝で2本や。同じ題材を2回やったら、客はさっき見たとこやで。……展開の札、2つ持っときや」'] : []),
+          ],
           choices: [{ reply: againReply(s, Number(p.again)), label: `いつもどおり、${QUEUE_LABEL[Number(p.again)]}`, hint: QUEUE_HINT[Number(p.again)] }, { reply: '灰原（ふつう）「お、変えるん。ほな、今日はどこ並ぶ？」', label: '並び方を変える' }],
         }
       return {
@@ -205,9 +210,10 @@ export const STORIES: Record<string, StoryDef> = {
           ? [`ナレーション：${queueHead(s)}`]
           : [
               'ナレーション：ネタ見せは並んだ順。授業時間内に見てもらえるのは12組前後。',
-              '灰原（ふつう）「後ろの方ほど、辻堂さんの機嫌が悪なるで。8組目くらいから“おもんない”の“お”しか言わへん」',
+              '灰原（ふつう）「後ろに並ぶほど、辻堂さんの機嫌が悪なるで。8組目くらいから“おもんない”の“お”しか言わへん」',
               // 最初の本番の前に、ネタ帳を開かせる（本番前の画面で入れ替えられる）
-              '灰原（笑い）「あと、本番の前にネタ帳、開いとき。ネタの種の札には、型がある。今日の客は辻堂さんやから、王道や。客の好みに合う札には◎が付くで」',
+              '灰原（笑い）「あと、本番の前にネタ帳、開いとき。札には“型”があんねん」',
+              '灰原（ふつう）「今日の客は辻堂さんやから、王道。客の好みに合う札には、◎が付くで」',
             ],
         choices: [
           { reply: EARLY_REPLY[Math.min(s.counters.queue_early ?? 0, EARLY_REPLY.length - 1)], label: QUEUE_LABEL[0], hint: QUEUE_HINT[0] },
@@ -532,7 +538,7 @@ export const STORIES: Record<string, StoryDef> = {
         `${s.partner?.name}（笑い）「新ネタやろう！」`,
         `ナレーション：言い出したのは、ネタを1行も書かない${s.partner?.name}だった。`,
       ],
-      choices: [{ reply: `${s.partner?.name}（爆笑）${kk(s.partner?.name, '「よっしゃ！ ほな、書くのは任せた！」', '「決まり！ じゃあ、書くのは任せた！」')}`, label: '新ネタにする', hint: '完成度−・ネタの種＋' }, { reply: `${s.partner?.name}（落ち込み）${kk(s.partner?.name, '「……いつものな。いつもの、ええよな」', '「……いつもの、ね。いつものも、いいよね」')}`, label: '「いつものでいこう」', hint: '相方との関係−' }],
+      choices: [{ reply: `${s.partner?.name}（爆笑）${kk(s.partner?.name, '「よっしゃ！ ほな、書くのは任せた！」', '「決まり！ じゃあ、書くのは任せた！」')}`, label: '新ネタにする', hint: '完成度−・新しい札＋' }, { reply: `${s.partner?.name}（落ち込み）${kk(s.partner?.name, '「……いつものな。いつもの、ええよな」', '「……いつもの、ね。いつものも、いいよね」')}`, label: '「いつものでいこう」', hint: '相方との関係−' }],
     }),
     resolve: (s, c, rng) => {
       if (c === 0) {
@@ -540,7 +546,7 @@ export const STORIES: Record<string, StoryDef> = {
         if (fresh.length) {
           const card = rng.pick(fresh)
           s.cards.push(card.id)
-          s.weekLog.push(`新しいネタの種「${card.name}」を手に入れた。`, `「${card.name}」——${cardIntro(card, s.player.style)}`)
+          s.weekLog.push(`新しい札「${card.name}」を手に入れた。`, ...cardIntro(card, s.player.style))
         }
         s.neta.polish = Math.round(s.neta.polish * 0.6)
       } else if (s.partner) s.partner.bond = clamp(s.partner.bond - 4)

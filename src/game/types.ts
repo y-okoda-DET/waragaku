@@ -98,7 +98,7 @@ export interface StageResult {
   moments?: StageMoment[]
 }
 
-// 見せ場1つぶんの記録。lines は多くて2行（漫才：ボケとツッコミ／コント：設定と一言）
+// 見せ場1つぶんの記録。lines は多くて3行（漫才：ボケとツッコミ／コント：設定と、相方のボケと、自分の受け）
 export interface StageMoment {
   grade: 'great' | 'good' | 'miss'
   lines: { who: 'me' | 'partner' | 'setting'; text: string }[]

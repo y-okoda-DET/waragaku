@@ -331,7 +331,7 @@ export const PARTNER_SCRIPTS: Record<string, PartnerScript> = {
         title: '劇団の後輩',
         place: 'livehouse',
         lines: (me) => [
-          'ナレーション：来週のほやほやの、チケットの手売り。岸辺が劇場の入口の方をちらちら見ている。',
+          'ナレーション：来週のほやほやの、チケットの手売り。岸辺が劇場の入口のほうをちらちら見ている。',
           '岸辺（照れ）「劇団の後輩が、チケット買ってくれたの」',
           '岸辺（落ち込み）「スベったら、もう二度と劇団に顔を出せない」',
           `${me}（笑い）「ほな、ウケたら劇団に顔出し放題やな」`,
@@ -746,8 +746,8 @@ export const PARTNER_STORIES: Record<string, StoryDef> = {
     view: (s) => {
       const y = scriptOf(s)?.yama
       if (!y) return { title: '門出の袖', lines: [], choices: [] }
-      // 通しを最後まで聞いた周は、返事のあとに1行。本番でかけるのが、あの1本だと分かるようにする
-      const debayashi = s.flags.tooshi ? ['ナレーション：出囃子が鳴った。かけるのは、街灯の下で最後まで通した、あの1本だ。'] : []
+      // 通しを最後まで聞いた周は、返事のあとに1行。通しのくだりは今日の1本の最後に入っている、と言う（本番前の画面に出る札の題材と食い違わないように）
+      const debayashi = s.flags.tooshi ? ['ナレーション：出囃子が鳴った。街灯の下で最後まで通したあのくだりは、今日の1本の、いちばんうしろに入れてある。'] : []
       return { title: y.title, place: y.place, lines: y.lines(s.player.callName, s), choices: y.choices.map((c) => ({ label: c.label, hint: c.hint, reply: [...(Array.isArray(c.reply) ? c.reply : c.reply ? [c.reply] : []), ...debayashi] })) }
     },
     resolve: (s, c) => {

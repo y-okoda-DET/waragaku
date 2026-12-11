@@ -5,10 +5,11 @@ import type { GameState, StageKind, StageMoment, StageResult } from './types'
 
 const strip = (t: string) => t.replace(/^「/, '').replace(/」$/, '')
 
-// 見せ場1つぶんを、2行までの記録にする
+// 見せ場1つぶんを、2行（コントは設定を入れて3行）までの記録にする
 // ・漫才のボケ：自分のボケと、相方のツッコミ
 // ・漫才のツッコミ：相方のボケと、自分のツッコミ
-// ・コント：設定（場所）と、一言（入りがドッなら入りの一手、そうでなければ役のままのツッコミ）
+// ・コント：設定（場所）と、相方のボケ、自分の受け（その場面でいちばん笑える1組。ト書きつきの入りの一手は、文だけでは笑いにくいので使わない）
+//   相方がいない周のコントだけ、設定と一言（入りがドッなら入りの一手、そうでなければ受け）
 // ・ピン：返す相方がいないので、フリも一言も自分の行にする
 export function momentOf(state: GameState, scene: Scene, pick: ShowcasePick): StageMoment | null {
   const partner = state.partner?.name
@@ -24,6 +25,7 @@ export function momentOf(state: GameState, scene: Scene, pick: ShowcasePick): St
     if (pick.label === 'ツッコミ忘れ') return null
     return { ...base, lines: [{ who: other, text: scene.boke }, { who: 'me', text: scene.tsukkomi }] }
   }
+  if (partner) return { ...base, lines: [{ who: 'setting', text: `${scene.conte.place}のコント` }, { who: 'partner', text: scene.role }, { who: 'me', text: scene.uke }] }
   const openHit = pick.beats?.[0] === 'great' && !!pick.said
   return { ...base, lines: [{ who: 'setting', text: `${scene.conte.place}のコント` }, { who: 'me', text: openHit ? pick.said! : scene.uke }] }
 }
@@ -78,7 +80,7 @@ export interface BestLine {
 const okMoment = (m: unknown): m is StageMoment => {
   if (typeof m !== 'object' || m === null) return false
   const x = m as Partial<StageMoment>
-  return (x.grade === 'great' || x.grade === 'good' || x.grade === 'miss') && Array.isArray(x.lines) && x.lines.length >= 1 && x.lines.length <= 2 && x.lines.every((l) => !!l && typeof l.text === 'string' && l.text.length > 0 && (l.who === 'me' || l.who === 'partner' || l.who === 'setting'))
+  return (x.grade === 'great' || x.grade === 'good' || x.grade === 'miss') && Array.isArray(x.lines) && x.lines.length >= 1 && x.lines.length <= 3 && x.lines.every((l) => !!l && typeof l.text === 'string' && l.text.length > 0 && (l.who === 'me' || l.who === 'partner' || l.who === 'setting'))
 }
 
 // いちばんウケた、の決め方：

@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useState } from 'react'
-import { buildEpilogue, nextGoal, scoreParts } from '../game/epilogue'
+import { buildEpilogue, finalLossNote, nextGoal, scoreParts, stageRecord } from '../game/epilogue'
 import { loadAlbum, recordRun } from '../game/album'
 import { bestLineHead, bestQuote, NO_BEST_LINE } from '../game/bestLine'
 import { nextInvite } from '../game/invite'
@@ -31,6 +31,7 @@ export function ResultScreen({ state, onRestart, onAlbum }: { state: GameState; 
   const rv = ep.review
   const parts = useMemo(() => scoreParts(state), [state])
   const goal = useMemo(() => nextGoal(state, parts.reduce((a, p) => a + p.value, 0)), [state, parts])
+  const lossNote = useMemo(() => finalLossNote(state), [state])
   const tsujido = portrait('tsujido', 'think')
   useEffect(() => se('rank', 0.3), [])
 
@@ -106,7 +107,14 @@ export function ResultScreen({ state, onRestart, onAlbum }: { state: GameState; 
         </div>
         <div className="result-title">
           <span className="small">称号</span>
-          <strong>{rv.title}</strong>
+          {/* 1文字だけ次の行に落ちないよう、折り返すなら前半と後半の切れ目で折る */}
+          <strong>
+            {rv.titleParts.map((t, i) => (
+              <span key={i} className="chunk">
+                {t}
+              </span>
+            ))}
+          </strong>
         </div>
         <dl className="score-parts" aria-label="総合評価の内訳">
           {parts.map((p) => (
@@ -132,6 +140,7 @@ export function ResultScreen({ state, onRestart, onAlbum }: { state: GameState; 
                 ))}
               </ul>
             )}
+            {lossNote && <p className="goal-note">{lossNote}</p>}
             {goal.note && <p className="goal-note">{goal.note}</p>}
           </div>
         )}
@@ -189,6 +198,8 @@ export function ResultScreen({ state, onRestart, onAlbum }: { state: GameState; 
           <dd>{rv.neighbor}</dd>
           <dt>同期</dt>
           <dd>300人 → {state.classmates}人</dd>
+          <dt>舞台</dt>
+          <dd>{stageRecord(state)}</dd>
           <dt>卒業大会</dt>
           <dd>{ep.gradText}</dd>
           <dt>ファン</dt>

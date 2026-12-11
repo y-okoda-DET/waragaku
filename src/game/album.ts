@@ -45,7 +45,7 @@ export const KIWAMI_HINT: Record<string, string> = {
   kumi: 'ある先輩と仲良くなり、芸も認めてもらう',
   izumi: 'ネタ帳を手放さない同期に学んで、ひたすら書く',
   tatakiage: '梅組から這い上がる',
-  meikonbi: '相方とネタを合わせ続けて、合宿で結果を出す',
+  meikonbi: '相方と合わせ続けて、合宿でMVPを取り、舞台を何度も独壇場にする',
 }
 
 export const KIND_ORDER: { kind: SkillKind; label: string }[] = [

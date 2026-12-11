@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { KATA_LABEL } from '../game/data/cards'
-import { bandEdge, edgeNote, isBored, neriLabel, showcaseEdge, topicCard, type Edge } from '../game/neta'
-import { AUDIENCE_TASTE, LEAN_LABEL, gradeBlackout, gradeConte, gradeRole, gradeTsukkomi, gradeWord, leanNote, roleBand, roleDrift, maDuration, needleShake, playerLean, rememberPicks, shuffledOptions, tsukkomiZones, wordHint, wordLabel, type ConteScene, type ConteSetting, type Scene, type ShowcaseGrade, type ShowcasePick, type TsukkomiScene, type WordScene } from '../game/showcase'
+import { bandEdge, crowdKata, edgeNote, isBored, neriLabel, showcaseEdge, topicCard, type Edge } from '../game/neta'
+import { AUDIENCE_TASTE, LEAN_LABEL, gradeBlackout, gradeConte, gradeRole, gradeTsukkomi, gradeWord, leanNote, roleBand, roleDrift, maDuration, needleShake, playerLean, rememberPicks, shuffledOptions, tsukkomiZones, wordHint, wordLabel, type ConteScene, type ConteSetting, type Scene, type ShowcaseGrade, type Lean, type ShowcasePick, type TsukkomiScene, type WordScene } from '../game/showcase'
 import { STAGES, conditionWarning } from '../game/stage'
 import type { GameState, StageKind } from '../game/types'
 import { background, charaKey, heroKey, portrait, type Expr } from './art'
@@ -118,6 +118,24 @@ function ReadRows({ state, kind }: { state: GameState; kind: StageKind }) {
           （{KATA_LABEL[card.kata]}・{isBored(state, kind) ? '飽きられている' : neriLabel(state, card.id)}）
         </small>
       </span>
+    </div>
+  )
+}
+
+// 3択の答え合わせ。選んだあと、3つの返しそれぞれの型を見せる（◎＝今日の客の好みの型）。読みが当たったか外れたかが分かる
+function AnswerCheck({ kind, options, picked }: { kind: StageKind; options: { text: string; flavor: Lean }[]; picked: number | null }) {
+  const taste = crowdKata(kind)
+  return (
+    <div className="sc-check" aria-label="答え合わせ">
+      {options.map((o, i) => (
+        <span key={i} className={i === picked ? 'on' : ''}>
+          <span className={`kata k-${o.flavor}`}>{KATA_LABEL[o.flavor]}</span>
+          <span className="sc-check-text">{o.text}</span>
+          {o.flavor === taste && <span className="fit" aria-label="今日の客の好み">◎</span>}
+          {i === picked && <small>選んだ</small>}
+        </span>
+      ))}
+      <small className="sc-check-note">◎＝今日の客（{KATA_LABEL[taste]}好み）の型</small>
     </div>
   )
 }
@@ -267,7 +285,10 @@ function WordGame({ state, kind, seed, scene, edge, partner, nextLabel, settled,
           </div>
         </>
       ) : (
-        <Outcome nextLabel={nextLabel} grade={grade} label={opt ? wordLabel(state, kind, opt.flavor, grade) : '時間切れ'} onNext={onNext} />
+        <>
+          <AnswerCheck kind={kind} options={options} picked={picked} />
+          <Outcome nextLabel={nextLabel} grade={grade} label={opt ? wordLabel(state, kind, opt.flavor, grade) : '時間切れ'} onNext={onNext} />
+        </>
       )}
     </>
   )
@@ -518,7 +539,10 @@ function ConteOpen({ state, kind, seed, scene, edge, result, onPick }: { state: 
           </div>
         </>
       ) : (
-        <BeatResult r={result} />
+        <>
+          <AnswerCheck kind={kind} options={options} picked={picked} />
+          <BeatResult r={result} />
+        </>
       )}
     </>
   )

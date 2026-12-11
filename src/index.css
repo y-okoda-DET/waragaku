@@ -2963,3 +2963,32 @@ button.stat.weak:active:not(:disabled) { background: var(--coral-light); }
   .week .primary.big .go-sub { font-size: 10.5px; }
   .week .sticky { bottom: 8px; }
 }
+
+/* ===== 修正3周目 ===== */
+/* 3択の答え合わせ：選んだあと、3つの返しの型を小さく並べる（◎＝今日の客の好み） */
+.sc-check { display: grid; gap: 3px; background: var(--card); border: 2px solid var(--ink); border-radius: 12px; padding: 6px 9px; font-size: 12px; font-weight: 700; line-height: 1.4; }
+.sc-check > span { display: flex; align-items: center; gap: 6px; min-width: 0; color: var(--sub); }
+.sc-check > span.on { color: var(--ink); font-weight: 900; }
+.sc-check .kata { flex: none; min-width: 4.6em; text-align: center; }
+.sc-check-text { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sc-check > span > small { flex: none; font-size: 10.5px; font-weight: 900; background: var(--ink); color: #fff; border-radius: 999px; padding: 0 7px; }
+.sc-check-note { font-size: 10.5px; font-weight: 700; color: var(--sub); text-align: right; }
+/* ネタ帳：門出の2本の予告、見せ場の見通し、畳んだ決まり */
+.neta-two { margin: 0; font-size: 12px; font-weight: 800; line-height: 1.45; color: var(--coral-ink); }
+.neta-outlook { display: block; margin-top: 2px; font-size: 12px; font-weight: 700; color: var(--sub); }
+.neta-rules { font-size: 12px; }
+.neta-rules > summary { cursor: pointer; font-weight: 800; color: var(--sub); text-decoration: underline; text-underline-offset: 3px; padding: 2px 0; width: fit-content; }
+.neta-rules > .small { margin: 3px 0 0; line-height: 1.4; }
+/* 本番前：本番へ進むボタンは、画面が長くても下に出したままにする */
+.screen.event > .sticky { bottom: max(10px, env(safe-area-inset-bottom)); }
+.roster-auto { margin: 0; font-size: 12.5px; font-weight: 800; line-height: 1.45; background: var(--sun-light); border-radius: 10px; padding: 5px 8px; }
+/* 称号：折り返すなら前半と後半の切れ目で（1文字だけ次の行に落とさない） */
+.result-title strong { text-wrap: balance; }
+.result-title strong .chunk { display: inline-block; }
+/* 育成画面：注意（出席不足・来週バイトだけ）は札の説明の行に出す（浮かせた札は上の段に重なる） */
+.week .tile-hint.alert { color: var(--coral-ink); font-weight: 900; }
+@media (max-width: 340px) { .week .tile-hint.alert { font-size: 9.5px; letter-spacing: -0.04em; text-overflow: clip; } }
+/* 舞台の結果の内訳：「ネタ帳」は「ネタと能力」の内側（字下げして、別に足したように見せない） */
+.why-row.sub { border-top: none; padding-top: 0; font-size: 12px; }
+.why-row.sub span { padding-left: 1em; }
+.why-row.sub b { color: var(--sub); }

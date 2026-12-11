@@ -25,8 +25,9 @@ export function removeSkill(state: GameState, skill: string, log: string): void 
 // action：昼夜の行動、event：決まった行事の選択肢、bond：人間関係の発展イベント、stage：舞台
 // 自分で選んだ行動で伸びるほど、遊び方で差がつく
 // growth：経歴の「伸びしろ」1つぶんの倍率の上乗せ（高校卒業は伸びしろ2）
+// action 0.90：入学時の札を王道にし、大舞台（三校・東西・門出）の線を上げたぶんを戻してある。高校卒業の平均は、ふつう508・まあまあ564・うまい603・すごくうまい627（160周）
 // event 1.12：秘蔵っ子を絞り、大舞台を難しくしたぶん下がった点を、決まった行事の選択肢の伸びで戻してある（どの経歴にも同じだけ効く）
-export const TUNING = { action: 0.8, event: 1.12, bond: 1, stage: 1, growth: 0.18 }
+export const TUNING = { action: 0.9, event: 1.12, bond: 1, stage: 1, growth: 0.18 }
 
 let gainScale = 1
 export function withGainScale<T>(k: number, f: () => T): T {

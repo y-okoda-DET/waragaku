@@ -157,9 +157,11 @@ describe('今年いちばんウケた一言', () => {
   it('見せ場の記録：漫才はボケとツッコミの1組、コントは設定と一言。ピンは自分の行だけ', () => {
     expect(momentOf(base, word, { grade: 'great', said: '定年退職' })).toEqual({ grade: 'great', partner: '向井', lines: [{ who: 'me', text: '定年退職' }, { who: 'partner', text: 'ゴールが早すぎるやろ！' }] })
     expect(momentOf(base, tsukkomi, { grade: 'great', label: 'ドンピシャ' })!.lines).toEqual([{ who: 'partner', text: '玉ねぎを切ります。涙が出たら……それが隠し味です' }, { who: 'me', text: '入れるな！' }])
-    expect(momentOf(base, conte, { grade: 'great', said: '（水晶玉を、自分で持ってくる）', beats: ['great', 'good', 'great'] })!.lines).toEqual([{ who: 'setting', text: '占いの館のコント' }, { who: 'me', text: '（水晶玉を、自分で持ってくる）' }])
-    // 入りがドッでなければ、役のままの一言を残す
-    expect(momentOf(base, conte, { grade: 'good', said: 'ここは占いの館です', beats: ['miss', 'great', 'great'] })!.lines[1]).toEqual({ who: 'me', text: 'それ、今世や！' })
+    // コントは、設定と、相方のボケと、自分の受けの3行（ト書きつきの入りの一手は使わない）
+    expect(momentOf(base, conte, { grade: 'great', said: '（水晶玉を、自分で持ってくる）', beats: ['great', 'good', 'great'] })!.lines).toEqual([{ who: 'setting', text: '占いの館のコント' }, { who: 'partner', text: 'あなたの前世は……' }, { who: 'me', text: 'それ、今世や！' }])
+    // 相方がいない周のコントだけ、設定と一言（入りがドッなら入りの一手、そうでなければ受け）
+    expect(momentOf({ ...base, partner: null }, conte, { grade: 'great', said: '（水晶玉を、自分で持ってくる）', beats: ['great', 'good', 'great'] })!.lines).toEqual([{ who: 'setting', text: '占いの館のコント' }, { who: 'me', text: '（水晶玉を、自分で持ってくる）' }])
+    expect(momentOf({ ...base, partner: null }, conte, { grade: 'good', said: 'ここは占いの館です', beats: ['miss', 'great', 'great'] })!.lines[1]).toEqual({ who: 'me', text: 'それ、今世や！' })
     // 時間切れ・ツッコミそびれは、言っていないので残さない
     expect(momentOf(base, word, { grade: 'miss' })).toBeNull()
     expect(momentOf(base, tsukkomi, { grade: 'miss', label: 'ツッコミ忘れ' })).toBeNull()
@@ -233,24 +235,32 @@ describe('今年いちばんウケた一言', () => {
       }
   })
 
-  it('落とす順：能力の行 → 一言の舞台名 → 寸評 → 一言を短く → 一言の行', () => {
+  it('落とす順：能力の行 → 一言の舞台名 → 寸評 → 一言を短く → 一言の行（一言を落としたら、寸評と能力の行は入るだけ戻す）', () => {
     const best = { full: `いちばんウケた一言：${'あ'.repeat(40)}（舞台でドッ）`, mid: `いちばんウケた一言：${'あ'.repeat(40)}`, short: 'いちばんウケた一言：「あ」' }
     const head = '【ワラガク！卒業】テスト'
     const make = (pad: number) => fitForX([head, best.full, 'う'.repeat(pad), '講師の寸評「え」', '称号：お｜総合C', '発想B ワードC', '#ワラガク'], '発想B ワードC', best)
-    // 文が長くなるにつれて、決めた順に落ちていく（0：全部ある → 5：一言の行もない）
-    const stageOf = (t: string) => (t.includes('発想B') ? 0 : t.includes(best.full) ? 1 : t.includes('講師の寸評') ? 2 : t.includes(best.mid) ? 3 : t.includes(best.short) ? 4 : 5)
+    // 文が長くなるにつれて、決めた順に落ちていく（0：全部ある → 4：一言を短く）。
+    // 一言がどの形でも入らなくなったら、一言のない並びで詰め直す（5：能力の行つき → 6：寸評つき → 7：どちらもない）
+    const withBest = (t: string) => (t.includes('発想B') ? 0 : t.includes(best.full) ? 1 : t.includes('講師の寸評') ? 2 : t.includes(best.mid) ? 3 : 4)
+    const stageOf = (t: string) => (t.includes('いちばんウケた一言') ? withBest(t) : t.includes('発想B') ? 5 : t.includes('講師の寸評') ? 6 : 7)
     const seen: number[] = []
     for (let pad = 0; pad <= 110; pad++) {
       const text = make(pad)
       const st = stageOf(text)
       if (seen[seen.length - 1] !== st) seen.push(st)
-      if (st < 5) expect(shareWeight(text), `pad ${pad}`).toBeLessThanOrEqual(280)
+      if (st < 7) expect(shareWeight(text), `pad ${pad}`).toBeLessThanOrEqual(280)
       expect(text).toContain('#ワラガク')
     }
-    expect(seen).toEqual([0, 1, 2, 3, 4, 5])
+    expect(seen).toEqual([0, 1, 2, 3, 4, 6, 7])
   })
 
-  it('シェア文の1行：コントは「◯◯のコントで」', () => {
+  it('シェア文の1行：コントは設定のあとに、相方のボケと自分の受け', () => {
+    const b = bestLine({ ...base, stageHistory: [stage('contest_conte', 3, [{ grade: 'great', partner: '堂島', lines: [{ who: 'setting', text: 'コンビニのコント' }, { who: 'partner', text: 'お箸は何膳おつけしますか？……300膳でよろしいですか？' }, { who: 'me', text: '何人で食うねん！' }] }])] })!
+    expect(bestLineText(b).full).toBe('いちばんウケた一言：コンビニのコント「お箸は何膳おつけしますか？……300膳でよろしいですか？」「何人で食うねん！」でドッカン（コント頂）')
+    expect(bestLineText(b).short).toBe('いちばんウケた一言：「何人で食うねん！」でドッカン')
+  })
+
+  it('シェア文の1行：相方のいないコントは「◯◯のコントで」', () => {
     const b = bestLine({ ...base, stageHistory: [stage('contest_conte', 2, [{ grade: 'great', partner: '岸辺', lines: [{ who: 'setting', text: '占いの館のコント' }, { who: 'me', text: '（水晶玉を、自分で持ってくる）' }] }])] })!
     expect(bestLineText(b).full).toBe('いちばんウケた一言：占いの館のコント（水晶玉を、自分で持ってくる）でドッ（コント頂）')
     expect(bestLineText(b).mid).toBe('いちばんウケた一言：占いの館のコント（水晶玉を、自分で持ってくる）でドッ')

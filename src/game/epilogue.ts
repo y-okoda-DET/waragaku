@@ -1,4 +1,6 @@
+import { CARD_BY_ID, KATA_LABEL } from './data/cards'
 import { SKILL_BY_ID } from './data/skills'
+import { crowdKata } from './neta'
 import { SITE_URL } from './site'
 import { rivalOf } from './rivalEvents'
 import { epilogueTail } from './careers'
@@ -68,7 +70,7 @@ export function totalScore(s: GameState): number {
 // 次の評価まであと何点か、と、点を取りやすかったところ（結果画面で次の1周の目標にする）
 // ピンで卒業した年にだけ添える1行。ピンになるのは2月の最後の週（門出のあと）なので、ピンを選んだことで点は減っていない。
 // 「舞台でウケ続けたのに E」の理由は、総合評価の大半が能力の合計だから。それを画面で言う（点の計算は変えない）
-export const PIN_NOTE = 'ピンを選んでも、点は減らない。総合評価の大半は能力の合計で、舞台でウケた数は、直接は点にならない。'
+export const PIN_NOTE = 'ピンを選んでも、点は減らない。通信簿は、舞台の数ではなく、1年で身についたものを数えている。'
 
 export function nextGoal(s: GameState, total: number): { rank: string; need: number; tips: string[]; note?: string } | null {
   const i = RANKS.findIndex(([min]) => total >= min)
@@ -82,6 +84,30 @@ export function nextGoal(s: GameState, total: number): { rank: string; need: num
   if (!s.skills.some((id) => SKILL_BY_ID[id]?.kind === 'kiwami')) tips.push('極みに到達する（＋40点）')
   if (s.skills.some((id) => SKILL_BY_ID[id]?.kind === 'kuse')) tips.push('クセを消す（1つにつき＋8点）')
   return { rank, need: min - total, tips: tips.slice(0, 2), ...(s.flags.pin ? { note: PIN_NOTE } : {}) }
+}
+
+// 通信簿に出す、舞台の成績の1行。点には入らないが、1年の舞台の出来を数字で残す（順番が回ってこなかった授業は数えない）
+export function stageRecord(s: GameState): string {
+  const stages = s.stageHistory.filter((r) => !r.unseen)
+  if (!stages.length) return '-'
+  const big = stages.filter((r) => r.level === 3).length
+  // 門出の順位は「卒業大会」の行に出ているので、ここでは授業と寄席の1位だけ数える
+  const first = stages.filter((r) => r.rank === 1 && r.kind !== 'grad_prelim' && r.kind !== 'grad_final').length
+  return `${stages.length}回。ドッカン${big}回${first ? `、1位${first}回` : ''}`
+}
+
+// 門出の決勝で優勝を逃した年に、なぜ届かなかったかを1行（次の1周の手がかり。点の計算は変えない）
+export function finalLossNote(s: GameState): string | null {
+  if (!s.gradRank || s.gradRank === 1 || s.gradRank > 8) return null
+  const last = (kind: string) => [...s.stageHistory].reverse().find((r) => r.kind === kind)
+  const fin = last('grad_final')
+  if (!fin) return null
+  const taste = KATA_LABEL[crowdKata('grad_final')]
+  const topic = fin.neta?.tenkai
+  if (topic && last('grad_prelim')?.neta?.tenkai === topic && !has(s, 'izumi')) return `決勝は、予選と同じ題材だと飽きられる。次は、客に合う展開の札を2つ用意する。`
+  if (topic && CARD_BY_ID[topic] && CARD_BY_ID[topic].kata !== crowdKata('grad_final')) return `決勝の客は${taste}好み。展開の札の型が合っていなかった。`
+  if (fin.showcase?.some((g) => g !== 'great')) return `決勝の見せ場で、ドッを取り切れなかった。客は${taste}好み。返しの型を合わせる。`
+  return '決勝は、札も見せ場も客に合っていた。あとは、能力と完成度の差。'
 }
 
 export function rankOf(total: number): string {
@@ -182,7 +208,7 @@ export function buildEpilogue(s: GameState): ResultSummary {
       text: {
         sainou: kept ? 'ネタ帳は、この1年で3冊増えた。全部、自分の字だ。' : patron ? `${patron.name}さんにもらったネタで、劇場の出番を1回増やした。ウケた。少しだけ、悔しかった。` : '作家さんに直してもらったネタで、劇場の出番を1回増やした。ウケた。少しだけ、悔しかった。',
         kane: kept ? 'バイトは週3のまま。舞台のギャラは、まだ交通費で消える。それでも、正社員の話は断った。' : 'バイトのシフトが週5になった。舞台の日より、厨房の日のほうが多い。',
-        kyaku: kept ? (buzz && !tv ? '劇場の出待ちが、3人になった。3人とも、名前を覚えてくれていた。' : '劇場の出待ちが、2人になった。2人とも、名前を覚えてくれていた。') : '審査員ウケのネタで、予選をひとつ上がった。客席の後ろの方は、静かだった。',
+        kyaku: kept ? (buzz && !tv ? '劇場の出待ちが、3人になった。3人とも、名前を覚えてくれていた。' : '劇場の出待ちが、2人になった。2人とも、名前を覚えてくれていた。') : '審査員ウケのネタで、予選をひとつ上がった。客席の後ろのほうは、静かだった。',
         nantonaku: kept ? '同期は、また何人か辞めた。こっちが続ける理由は、今も「なんとなく」のまま。それでも、まだ残っている。' : '辞めた同期の送別会で、自分も辞めると言いかけた。言わなかったが、言いかけたことは覚えている。',
       }[s.kodawari],
     })
@@ -250,7 +276,8 @@ export function fitForX(lines: string[], gradeLine: string, best?: { full: strin
   if (fits(noReview) || !best) return join(noReview)
   const brief = noReview.map((l) => (l === best.mid ? best.short : l))
   if (fits(brief)) return join(brief)
-  return join(noReview.filter((l) => l !== best.mid))
+  // 一言がどの形でも入らない（名前とコンビ名が長い）ときは、一言のない並びで詰め直す（寸評と能力の行を落としたままにしない）
+  return fitForX(lines.filter((l) => l !== best.full), gradeLine, null)
 }
 
 // シェア文の重さ（Xの数え方。URLは23）

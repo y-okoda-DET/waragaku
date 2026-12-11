@@ -459,7 +459,7 @@ export const YEAR_STORIES: Record<string, StoryDef> = {
           lines: [
             'ナレーション：東西寄席合戦の前。審査員をやる構成作家が、ネタを見て言った。',
             'ナレーション：「お客さんは笑うよ。でも、審査員は点を入れない。こっちの細かいボケに変えたら、点は取れる」',
-            'ナレーション：細かいボケに変えた台本では、客席の後ろの方は、たぶん笑わない。',
+            'ナレーション：細かいボケに変えた台本では、客席の後ろのほうは、たぶん笑わない。',
             `${m}（考え中）「……」`,
             ...recall(s),
           ],
@@ -591,7 +591,6 @@ export const YEAR_STORIES: Record<string, StoryDef> = {
               scriptOf(s)?.cold ?? `ナレーション：${pn(s)}は何も言わず、振り返りもせずに帰っていった。`,
               'ナレーション：劇場の裏の公園のベンチで、しばらく動けなかった。',
               'ナレーション：SNSには、打ち上げで笑う同期の写真が流れてくる。',
-              ...recall(s),
             ],
             choices: [
               { reply: `${pn(s)}（驚き）${kk(s.partner?.name, '「……なんで、そっちが謝んねん」', '「……どうして、そっちが謝るの」')}`, label: '追いかけて、先に謝る', hint: '相方との関係＋' },
@@ -648,7 +647,7 @@ export const YEAR_STORIES: Record<string, StoryDef> = {
       lines: [
         'ナレーション：去年の漫才天下一の王者が、母校に凱旋した。卒業して8年目のコンビだ。',
         'ナレーション：「僕ら、ここのネタ見せで、上の半分に入ったことが1回もないです。……下の半分の1位は、11回」',
-        'ナレーション：教室の後ろの方で、梅組の何人かが顔を上げた。',
+        'ナレーション：教室の後ろのほうで、梅組の何人かが顔を上げた。',
         `${me(s)}（考え中）「8年……」`,
       ],
       choices: [
@@ -786,7 +785,7 @@ export const YEAR_STORIES: Record<string, StoryDef> = {
       s.condition = clamp(s.condition - 10)
       tie(s, 'haibara', 6)
       s.flags.kyusai_done = true
-      s.weekLog.push('照明と転換と受付を全部やった。卒業公演は、照明の卓の横から観た。')
+      s.weekLog.push('照明と転換と受付を、全部やった。')
     },
   },
 
