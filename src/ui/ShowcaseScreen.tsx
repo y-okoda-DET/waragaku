@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import { AUDIENCE_TASTE, LEAN_LABEL, gradeBlackout, gradeConte, gradeRole, gradeTsukkomi, gradeWord, leanNote, roleBand, roleDrift, maDuration, needleShake, playerLean, rememberPicks, shuffledOptions, tsukkomiZones, wordHint, type ConteScene, type ConteSetting, type Scene, type ShowcaseGrade, type ShowcasePick, type TsukkomiScene, type WordScene } from '../game/showcase'
+import { KATA_LABEL } from '../game/data/cards'
+import { bandEdge, edgeNote, isBored, neriLabel, showcaseEdge, topicCard, type Edge } from '../game/neta'
+import { AUDIENCE_TASTE, LEAN_LABEL, gradeBlackout, gradeConte, gradeRole, gradeTsukkomi, gradeWord, leanNote, roleBand, roleDrift, maDuration, needleShake, playerLean, rememberPicks, shuffledOptions, tsukkomiZones, wordHint, wordLabel, type ConteScene, type ConteSetting, type Scene, type ShowcaseGrade, type ShowcasePick, type TsukkomiScene, type WordScene } from '../game/showcase'
 import { STAGES, conditionWarning } from '../game/stage'
 import type { GameState, StageKind } from '../game/types'
 import { background, charaKey, heroKey, portrait, type Expr } from './art'
@@ -29,6 +31,8 @@ export function ShowcaseScreen({ state, kind, scenes, onDone, nextLabel = '続�
   const warning = conditionWarning(state)
   // いまの見せ場の判定（出ていれば、ミニゲームは結果だけを見せる）
   const settled = picks.length > index ? picks[index] : undefined
+  // 今日の札が、この見せ場にどう効くか（ツカミは最初、オチは最後の見せ場。展開の練りと飽きは全部）
+  const edge = showcaseEdge(state, kind, index, scenes.length)
 
   // 見せ場が替わったら、画面のいちばん上から見せる（本番前の画面のスクロール位置を持ち越さない）
   useEffect(() => {
@@ -70,11 +74,11 @@ export function ShowcaseScreen({ state, kind, scenes, onDone, nextLabel = '続�
         </p>
       )}
       {scene.kind === 'conte' ? (
-        <ConteGame key={index} state={state} kind={kind} seed={state.turn * 31 + state.stageHistory.length * 7 + index} scene={scene} partner={partner} nextLabel={nextLabel} settled={settled} initial={conte0?.at === index ? conte0 : undefined} onPartial={(c) => onProgress?.({ picks, conte: c })} onCommit={commit} onNext={advance} />
+        <ConteGame key={index} state={state} kind={kind} seed={state.turn * 31 + state.stageHistory.length * 7 + index} scene={scene} edge={edge} partner={partner} nextLabel={nextLabel} settled={settled} initial={conte0?.at === index ? conte0 : undefined} onPartial={(c) => onProgress?.({ picks, conte: c })} onCommit={commit} onNext={advance} />
       ) : scene.kind === 'word' ? (
-        <WordGame key={index} state={state} kind={kind} seed={state.turn * 31 + state.stageHistory.length * 7 + index} scene={scene} partner={partner} nextLabel={nextLabel} settled={settled} onCommit={commit} onNext={advance} />
+        <WordGame key={index} state={state} kind={kind} seed={state.turn * 31 + state.stageHistory.length * 7 + index} scene={scene} edge={edge} partner={partner} nextLabel={nextLabel} settled={settled} onCommit={commit} onNext={advance} />
       ) : (
-        <TsukkomiGame key={index} state={state} kind={kind} scene={scene} partner={partner} nextLabel={nextLabel} settled={settled} onCommit={commit} onNext={advance} />
+        <TsukkomiGame key={index} state={state} kind={kind} scene={scene} edge={edge} partner={partner} nextLabel={nextLabel} settled={settled} onCommit={commit} onNext={advance} />
       )}
       {footer}
     </div>
@@ -91,6 +95,37 @@ function ConteLabel({ conte }: { conte: ConteSetting }) {
       </span>
     </div>
   )
+}
+
+// 3択の前に読むもの：客席の好み、自分の芸風、今日の展開の札（型と練り）
+function ReadRows({ state, kind }: { state: GameState; kind: StageKind }) {
+  const card = topicCard(state)
+  return (
+    <div className="sc-read">
+      <span>
+        <b>客席</b>
+        {AUDIENCE_TASTE[STAGES[kind].audience].label}
+      </span>
+      <span>
+        <b>芸風</b>
+        {LEAN_LABEL[playerLean(state)]}
+        <small>（{leanNote(state, kind)}）</small>
+      </span>
+      <span>
+        <b>札</b>
+        {card.name}
+        <small>
+          （{KATA_LABEL[card.kata]}・{isBored(state, kind) ? '飽きられている' : neriLabel(state, card.id)}）
+        </small>
+      </span>
+    </div>
+  )
+}
+
+// 札のおかげで帯が広い（飽きで狭い）ときの添え書き
+function EdgeNote({ edge, part }: { edge: Edge; part?: 'all' | 'role' | 'ochi' }) {
+  const note = edgeNote(edge, part)
+  return note ? <p className={`small center sc-edge ${edge.bored ? 'bad' : ''}`}>{note}</p> : null
 }
 
 // 舞台の絵。会場の背景に、主人公と相方を並べる。ウケたら笑い、スベったら落ち込む
@@ -164,7 +199,7 @@ const WORD_SECONDS = 8
 
 type GameProps = { settled?: ShowcasePick; onCommit: (p: ShowcasePick) => void; onNext: () => void }
 
-function WordGame({ state, kind, seed, scene, partner, nextLabel, settled, onCommit, onNext }: { state: GameState; kind: StageKind; seed: number; scene: WordScene; partner: string; nextLabel: string } & GameProps) {
+function WordGame({ state, kind, seed, scene, edge, partner, nextLabel, settled, onCommit, onNext }: { state: GameState; kind: StageKind; seed: number; scene: WordScene; edge: Edge; partner: string; nextLabel: string } & GameProps) {
   const [options] = useState(() => shuffledOptions(scene, seed))
   // 判定済みで開き直したときは、選んだ返し（時間切れなら無し）から結果を出す
   const [picked, setPicked] = useState<number | null>(() => {
@@ -173,9 +208,8 @@ function WordGame({ state, kind, seed, scene, partner, nextLabel, settled, onCom
   })
   const [timedOut, setTimedOut] = useState(() => !!settled && picked === null)
   const [left, setLeft] = useState(WORD_SECONDS)
-  const hint = wordHint(state, kind)
+  const hint = wordHint(state, kind, edge)
   const grades = options.map((o) => gradeWord(state, kind, o.flavor))
-  const taste = AUDIENCE_TASTE[STAGES[kind].audience]
 
   // タブを隠している間は残り時間を減らさない（電話や通知で時間切れにしない）
   const hidden = useHidden()
@@ -221,18 +255,8 @@ function WordGame({ state, kind, seed, scene, partner, nextLabel, settled, onCom
           <div className="sc-timer" aria-label={`残り${left}秒`}>
             <span style={{ width: `${(left / WORD_SECONDS) * 100}%` }} />
           </div>
-          <div className="sc-read">
-            <span>
-              <b>客席</b>
-              {taste.label}
-            </span>
-            <span>
-              <b>芸風</b>
-              {LEAN_LABEL[playerLean(state)]}
-              <small>（{leanNote(state, kind)}）</small>
-            </span>
-          </div>
-          <p className="sc-help opt-help">{scene.conte ? `${scene.conte.me}になりきって、ボケで返す。いちばんウケるのはどれ？` : 'ボケで返す。今日の客にいちばんウケるのはどれ？'}</p>
+          <ReadRows state={state} kind={kind} />
+          <p className="sc-help opt-help">{scene.conte ? `${scene.conte.me}になりきって、ボケで返す。いちばんウケるのはどれ？` : 'ボケで返す。王道・シュール・ベタ、今日の客にいちばんウケるのはどれ？'}</p>
           <div className="options">
             {options.map((o, i) => (
               <button key={i} className={`option sc-opt ${hint && grades[i] === 'great' ? 'hint' : ''}`} onClick={() => choose(i)}>
@@ -243,7 +267,7 @@ function WordGame({ state, kind, seed, scene, partner, nextLabel, settled, onCom
           </div>
         </>
       ) : (
-        <Outcome nextLabel={nextLabel} grade={grade} label={grade === 'great' ? '会心のボケ' : grade === 'good' ? (opt?.flavor === playerLean(state) ? '客には少し遠かった' : '自分らしさは薄かった') : timedOut ? '時間切れ' : '外した'} onNext={onNext} />
+        <Outcome nextLabel={nextLabel} grade={grade} label={opt ? wordLabel(state, kind, opt.flavor, grade) : '時間切れ'} onNext={onNext} />
       )}
     </>
   )
@@ -251,7 +275,7 @@ function WordGame({ state, kind, seed, scene, partner, nextLabel, settled, onCom
 
 const TYPE_MS = 45
 
-function TsukkomiGame({ state, kind, scene, partner, nextLabel, settled, onCommit, onNext }: { state: GameState; kind: StageKind; scene: TsukkomiScene; partner: string; nextLabel: string } & GameProps) {
+function TsukkomiGame({ state, kind, scene, edge, partner, nextLabel, settled, onCommit, onNext }: { state: GameState; kind: StageKind; scene: TsukkomiScene; edge: Edge; partner: string; nextLabel: string } & GameProps) {
   const [shown, setShown] = useState(() => (settled ? scene.boke.length : 0))
   const [ma, setMa] = useState(0)
   const [result, setResult] = useState<Judged | null>(() => (settled ? { grade: settled.grade, label: settled.label ?? '' } : null))
@@ -261,7 +285,8 @@ function TsukkomiGame({ state, kind, scene, partner, nextLabel, settled, onCommi
   }
   // 針が進んだ時間（ミリ秒）。画面が隠れていた間や描画が止まっていた間は数えない
   const elapsed = useRef(0)
-  const zones = tsukkomiZones(state, scene, kind)
+  const wide = bandEdge(edge)
+  const zones = tsukkomiZones(state, scene, kind, wide)
   const duration = maDuration(kind)
   const shake = needleShake(state, kind)
   const typing = shown < scene.boke.length
@@ -286,19 +311,19 @@ function TsukkomiGame({ state, kind, scene, partner, nextLabel, settled, onCommi
       // 緊張で針が小刻みに揺れる
       const v = Math.max(0, Math.min(1, t + Math.sin(t * 40) * shake))
       setMa(v)
-      if (t >= 1) judge(gradeTsukkomi(state, scene, kind, null))
+      if (t >= 1) judge(gradeTsukkomi(state, scene, kind, null, wide))
       else raf = requestAnimationFrame(tick)
     }
     raf = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(raf)
     // judge は毎回作り直される。針は、言い終わってから判定が出るまで動けばよい
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [typing, result, state, scene, kind, duration, shake])
+  }, [typing, result, state, scene, kind, duration, shake, wide])
 
   const tap = () => {
     if (result) return
     // 言い終わる前のツッコミは、かなりの食い気味
-    judge(gradeTsukkomi(state, scene, kind, typing ? 0 : ma))
+    judge(gradeTsukkomi(state, scene, kind, typing ? 0 : ma, wide))
   }
 
   return (
@@ -322,6 +347,7 @@ function TsukkomiGame({ state, kind, scene, partner, nextLabel, settled, onCommi
             <span className="great">ドッ</span>
           </div>
           <p className="sc-help">{typing ? 'ボケを最後まで聞いて……' : scene.conte ? `${scene.conte.me}のまま、赤い「ドッ」の間でツッコむ！` : '赤い「ドッ」の間を狙ってツッコむ！'}</p>
+          <EdgeNote edge={edge} />
           {shake > 0.01 && <p className="small center">大舞台で手が震えている（度胸が低いと針がブレる）</p>}
           <button className="primary big sc-tap" onClick={tap}>
             ツッコむ！
@@ -341,7 +367,7 @@ const ROLE_TAIL_MS = 1000
 const ROLE_GRACE_MS = 600
 
 // コントの見せ場。入り（3択）→ 役（ゲージを帯に保つ）→ オチ（暗転のきっかけ）の順に遊ぶ
-function ConteGame({ state, kind, seed, scene, partner, nextLabel, settled: done, initial, onPartial, onCommit, onNext }: { state: GameState; kind: StageKind; seed: number; scene: ConteScene; partner: string; nextLabel: string; initial?: { beats: Judged[]; said?: string }; onPartial: (c: { beats: Judged[]; said?: string }) => void } & GameProps) {
+function ConteGame({ state, kind, seed, scene, edge, partner, nextLabel, settled: done, initial, onPartial, onCommit, onNext }: { state: GameState; kind: StageKind; seed: number; scene: ConteScene; edge: Edge; partner: string; nextLabel: string; initial?: { beats: Judged[]; said?: string }; onPartial: (c: { beats: Judged[]; said?: string }) => void } & GameProps) {
   // 開き直したとき：3つとも判定済みなら結果から、途中なら判定の出ている山の次から始める
   const [beats, setBeats] = useState<Judged[]>(() => {
     if (done?.beats?.length === 3) {
@@ -418,9 +444,9 @@ function ConteGame({ state, kind, seed, scene, partner, nextLabel, settled: done
           </span>
         ))}
       </div>
-      {beat === 0 && <ConteOpen state={state} kind={kind} seed={seed} scene={scene} result={beats[0]} onPick={pickOpen} />}
-      {beat === 1 && <ConteRole state={state} kind={kind} scene={scene} partner={partner} result={beats[1]} onEnd={record} />}
-      {beat === 2 && <ConteOchi state={state} kind={kind} scene={scene} partner={partner} result={beats[2]} onEnd={record} />}
+      {beat === 0 && <ConteOpen state={state} kind={kind} seed={seed} scene={scene} edge={edge} result={beats[0]} onPick={pickOpen} />}
+      {beat === 1 && <ConteRole state={state} kind={kind} scene={scene} edge={edge} partner={partner} result={beats[1]} onEnd={record} />}
+      {beat === 2 && <ConteOchi state={state} kind={kind} scene={scene} edge={edge} partner={partner} result={beats[2]} onEnd={record} />}
       {settled && (
         <button className="primary big" onClick={next}>
           {beat === 0 ? 'コントが始まる' : beat === 1 ? 'オチへ' : '舞台を下りる'}
@@ -441,12 +467,12 @@ function BeatResult({ r }: { r: { grade: ShowcaseGrade; label: string } }) {
   )
 }
 
-function ConteOpen({ state, kind, seed, scene, result, onPick }: { state: GameState; kind: StageKind; seed: number; scene: ConteScene; result?: { grade: ShowcaseGrade; label: string }; onPick: (r: { grade: ShowcaseGrade; label: string }, text?: string) => void }) {
+function ConteOpen({ state, kind, seed, scene, edge, result, onPick }: { state: GameState; kind: StageKind; seed: number; scene: ConteScene; edge: Edge; result?: { grade: ShowcaseGrade; label: string }; onPick: (r: { grade: ShowcaseGrade; label: string }, text?: string) => void }) {
   const [options] = useState(() => shuffledOptions({ options: scene.open }, seed))
   const [left, setLeft] = useState(WORD_SECONDS)
   const [picked, setPicked] = useState<number | null>(null)
-  const taste = AUDIENCE_TASTE[STAGES[kind].audience]
-  const hint = wordHint(state, kind)
+  // コントの入りはツカミの持ち場。ツカミの札が客に合い、発想力が線に届いていれば、いちばんの入りがピンとくる
+  const hint = wordHint(state, kind, edge, true)
   const grades = options.map((o) => gradeWord(state, kind, o.flavor))
 
   const hidden = useHidden()
@@ -464,7 +490,7 @@ function ConteOpen({ state, kind, seed, scene, result, onPick }: { state: GameSt
     setPicked(i)
     const o = options[i]
     const g = grades[i]
-    onPick({ grade: g, label: o.flavor === 'flat' ? '説明しすぎた' : g === 'great' ? 'ひと目で世界が伝わった' : '伝わったが、引きは弱い' }, o.text)
+    onPick({ grade: g, label: g === 'great' ? 'ひと目で世界が伝わった' : g === 'good' ? '伝わったが、引きは弱い' : '今日の客には遠い入りだった' }, o.text)
   }
 
   return (
@@ -480,18 +506,8 @@ function ConteOpen({ state, kind, seed, scene, result, onPick }: { state: GameSt
           <div className="sc-timer" aria-label={`残り${left}秒`}>
             <span style={{ width: `${(left / WORD_SECONDS) * 100}%` }} />
           </div>
-          <div className="sc-read">
-            <span>
-              <b>客席</b>
-              {taste.label}
-            </span>
-            <span>
-              <b>芸風</b>
-              {LEAN_LABEL[playerLean(state)]}
-              <small>（{leanNote(state, kind)}）</small>
-            </span>
-          </div>
-          <p className="sc-help opt-help">最初の一言・一動作で、どこで誰なのかを見せる。説明セリフは客が冷める。</p>
+          <ReadRows state={state} kind={kind} />
+          <p className="sc-help opt-help">最初の一手で、どこの誰かを見せる。今日の客に合う入りはどれ？</p>
           <div className="options">
             {options.map((o, i) => (
               <button key={i} className={`option sc-opt ${hint && grades[i] === 'great' ? 'hint' : ''}`} onClick={() => pick(i)}>
@@ -508,11 +524,11 @@ function ConteOpen({ state, kind, seed, scene, result, onPick }: { state: GameSt
   )
 }
 
-function ConteRole({ state, kind, scene, partner, result, onEnd }: { state: GameState; kind: StageKind; scene: ConteScene; partner: string; result?: { grade: ShowcaseGrade; label: string }; onEnd: (r: { grade: ShowcaseGrade; label: string }) => void }) {
+function ConteRole({ state, kind, scene, edge, partner, result, onEnd }: { state: GameState; kind: StageKind; scene: ConteScene; edge: Edge; partner: string; result?: { grade: ShowcaseGrade; label: string }; onEnd: (r: { grade: ShowcaseGrade; label: string }) => void }) {
   const [shown, setShown] = useState(0)
   const [level, setLevel] = useState(0.3)
   const holding = useRef(false)
-  const band = roleBand(state, kind)
+  const band = roleBand(state, kind, bandEdge(edge, 'role'))
   const drift = roleDrift(state, kind)
   const total = scene.role.length * ROLE_TYPE_MS + ROLE_TAIL_MS
 
@@ -573,6 +589,7 @@ function ConteRole({ state, kind, scene, partner, result, onEnd }: { state: Game
             <span>やりすぎ</span>
           </div>
           <p className="sc-help">{scene.conte.me}のまま、相方のボケを受け切る。押している間は役が濃くなる。赤い帯に保とう。</p>
+          <EdgeNote edge={edge} part="role" />
           <button className="primary big sc-tap" onPointerDown={down} onPointerUp={up} onPointerLeave={up} onPointerCancel={up} onContextMenu={(e) => e.preventDefault()}>
             役に入る（長押し）
           </button>
@@ -584,11 +601,12 @@ function ConteRole({ state, kind, scene, partner, result, onEnd }: { state: Game
   )
 }
 
-function ConteOchi({ state, kind, scene, partner, result, onEnd }: { state: GameState; kind: StageKind; scene: ConteScene; partner: string; result?: { grade: ShowcaseGrade; label: string }; onEnd: (r: { grade: ShowcaseGrade; label: string }) => void }) {
+function ConteOchi({ state, kind, scene, edge, partner, result, onEnd }: { state: GameState; kind: StageKind; scene: ConteScene; edge: Edge; partner: string; result?: { grade: ShowcaseGrade; label: string }; onEnd: (r: { grade: ShowcaseGrade; label: string }) => void }) {
   const [shown, setShown] = useState(0)
   const [ma, setMa] = useState(0)
   const elapsed = useRef(0)
-  const zones = tsukkomiZones(state, { kind: 'tsukkomi', boke: '', tsukkomi: '', center: 0.5 }, kind)
+  const wide = bandEdge(edge, 'ochi')
+  const zones = tsukkomiZones(state, { kind: 'tsukkomi', boke: '', tsukkomi: '', center: 0.5 }, kind, wide)
   const duration = maDuration(kind)
   const shake = needleShake(state, kind)
   const typing = shown < scene.ochi.length
@@ -608,16 +626,16 @@ function ConteOchi({ state, kind, scene, partner, result, onEnd }: { state: Game
       last = now
       const t = elapsed.current / duration
       setMa(Math.max(0, Math.min(1, t + Math.sin(t * 40) * shake)))
-      if (t >= 1) onEnd(gradeBlackout(state, kind, null))
+      if (t >= 1) onEnd(gradeBlackout(state, kind, null, wide))
       else raf = requestAnimationFrame(tick)
     }
     raf = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(raf)
-  }, [typing, result, state, kind, duration, shake, onEnd])
+  }, [typing, result, state, kind, duration, shake, onEnd, wide])
 
   const tap = () => {
     if (result) return
-    onEnd(gradeBlackout(state, kind, typing ? 0 : ma))
+    onEnd(gradeBlackout(state, kind, typing ? 0 : ma, wide))
   }
 
   return (
@@ -640,6 +658,7 @@ function ConteOchi({ state, kind, scene, partner, result, onEnd }: { state: Game
             <span className="great">ドッ</span>
           </div>
           <p className="sc-help">{typing ? 'オチのセリフを最後まで聞いて……' : '余韻の頂点で、暗転のきっかけを出す！'}</p>
+          <EdgeNote edge={edge} part="ochi" />
           <button className="primary big sc-tap" onClick={tap}>
             暗転！
           </button>

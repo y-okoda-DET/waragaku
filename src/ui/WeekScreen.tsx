@@ -7,6 +7,7 @@ import { SKILL_BY_ID } from '../game/data/skills'
 import { LogPanel } from './Adv'
 import { NetaPanel } from './NetaPanel'
 import { Bar, Modal, PlayerAvatar, SkillBadge, SoundToggle } from './parts'
+import { RosterSheet } from './RosterSheet'
 import { se } from './sound'
 
 const CLASS_LABEL = { none: '-', ume: '梅組', take: '竹組', matsu: '松組' }
@@ -35,7 +36,17 @@ const JISHUREN: { v: JishurenKind; label: string; hint: string }[] = [
 const DAY_COST: Partial<Record<DayKey, number>> = { jishulive: 2000, kangeki: 1500 }
 const NIGHT_COST: Record<string, number> = { douki: 2000 }
 
-type Sheet = 'neta' | 'people' | 'skills' | null
+type Sheet = 'neta' | 'people' | 'skills' | 'roster' | 'stats' | null
+
+// 能力の名前を押すと出る、短い説明（何に効くか）
+const STAT_NOTE: Record<StatKey, string> = {
+  idea: 'ネタの点になる。高いと、ツカミやオチの札が客に合う日に、いちばんいい返しにピンとくる。',
+  word: '漫才の点になる。ツッコミの「ドッ」の間が広がる。',
+  expr: 'コントの点になる。役とツッコミの間が広がり、大舞台で声が届く。',
+  guts: '本番で上振れしやすくなる。大舞台で、針が揺れにくい。',
+  adlib: 'ネタの点になる。客の好みに合わせた返しが、ドッに届きやすくなる。',
+  stamina: '体調が、毎週減りにくくなる。',
+}
 
 // 先週の予定。次の週の初期値にし、「先週と同じ」をワンタップで選べるようにする（画面の側だけで覚える。セーブには入れない）
 type LastPlan = { turn: number; who: string; day: DayKey; kind: JishurenKind; night: string }
@@ -96,6 +107,7 @@ export function WeekScreen({ state, onRun, onNeta, intro = false, gains = {} }: 
   // 「バイトしかない」週は昼を選べないので、夜の予定から開く（昼のタブには戻れる）
   const [tab, setTab] = useState<'day' | 'night'>(mustWork ? 'night' : 'day')
   const [sheet, setSheet] = useState<Sheet>(null)
+  const [statKey, setStatKey] = useState<StatKey>('idea')
   const [log, setLog] = useState(false)
 
   const p = state.player
@@ -175,7 +187,8 @@ export function WeekScreen({ state, onRun, onNeta, intro = false, gains = {} }: 
             <small>のこり{TOTAL_TURNS - state.turn}週</small>
             <span>{weekLabel(state.turn)}</span>
           </div>
-          {state.turn < 3 && <p className="week-curtain-tip">タップで進む</p>}
+          {/* 幕は少し待てば自分で上がる。押せば早く進めることを、毎週小さく出す（最初の3週は大きめ） */}
+          <p className={`week-curtain-tip ${state.turn < 3 ? '' : 'quiet'}`}>タップで進む</p>
         </div>
       )}
       <span className="blob" style={{ right: -60, top: -60, width: 220, height: 220, background: 'var(--sun)' }} />
@@ -196,7 +209,11 @@ export function WeekScreen({ state, onRun, onNeta, intro = false, gains = {} }: 
         </div>
         {/* 2行目は横幅いっぱいに使い、組の名前が折り返さないようにする */}
         <div className="week-sub" style={{ fontSize: 'min(12px, 3vw)' }}>
-          のこり{TOTAL_TURNS - state.turn}週 ／ 同期 {state.classmates}人{state.classRank !== 'none' && ` ／ ${CLASS_LABEL[state.classRank]}`}
+          のこり{TOTAL_TURNS - state.turn}週 ／{' '}
+          {/* 押すと同期の名簿（出席番号の升目と、組の見直しの時期）が開く */}
+          <button className="roster-open" onClick={() => setSheet('roster')} aria-label={`同期 ${state.classmates}人。名簿を開く`}>
+            同期 {state.classmates}人{state.classRank !== 'none' && ` ／ ${CLASS_LABEL[state.classRank]}`}
+          </button>
           {next && ' ／ '}
           {/* 今週に舞台がある週は前に出して色を変える（夜の過ごし方が変わる週） */}
           {next && (next.weeks === 0 ? <b className="this-week">今週：{next.short}</b> : `次：${next.short}（${next.when}）`)}
@@ -220,11 +237,19 @@ export function WeekScreen({ state, onRun, onNeta, intro = false, gains = {} }: 
 
       <div className="stats">
         {STAT_KEYS.map((k) => (
-          <div key={k} className={`stat ${k === weakest ? 'weak' : ''} ${first.gains[k] && !curtain ? 'hit' : ''}`}>
+          <button
+            key={k}
+            className={`stat ${k === weakest ? 'weak' : ''} ${first.gains[k] && !curtain ? 'hit' : ''}`}
+            aria-label={`${STAT_LABEL[k]} ${Math.round(state.stats[k])}。説明を見る`}
+            onClick={() => {
+              setStatKey(k)
+              setSheet('stats')
+            }}
+          >
             <span>{STAT_LABEL[k]}</span>
             <b>{Math.round(state.stats[k])}</b>
             {first.gains[k] && !curtain && <span className="stat-up">＋{first.gains[k]}</span>}
-          </div>
+          </button>
         ))}
       </div>
 
@@ -327,6 +352,26 @@ export function WeekScreen({ state, onRun, onNeta, intro = false, gains = {} }: 
       {sheet === 'neta' && (
         <Modal title="ネタ帳" onNext={() => setSheet(null)} nextLabel="閉じる">
           <NetaPanel state={state} editable onChange={onNeta} />
+        </Modal>
+      )}
+      {sheet === 'roster' && (
+        <Modal title="同期の名簿" onNext={() => setSheet(null)} nextLabel="閉じる">
+          <RosterSheet state={state} />
+        </Modal>
+      )}
+      {sheet === 'stats' && (
+        <Modal title="能力" onNext={() => setSheet(null)} nextLabel="閉じる">
+          <div className="stat-notes">
+            {STAT_KEYS.map((k) => (
+              <button key={k} className={`stat-note ${k === statKey ? 'on' : ''}`} onClick={() => setStatKey(k)}>
+                <b>
+                  {STAT_LABEL[k]} {Math.round(state.stats[k])}
+                </b>
+                <span>{STAT_NOTE[k]}</span>
+              </button>
+            ))}
+          </div>
+          <p className="small">どの能力も、60までは上げた分がそのまま卒業の点になる。</p>
         </Modal>
       )}
       {sheet === 'people' && (

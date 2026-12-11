@@ -1,5 +1,6 @@
 import { CARD_BY_ID } from './data/cards'
 import { has } from './core'
+import { netaPoints, type NetaPoints } from './neta'
 import type { Rng } from './rng'
 import { showcaseLines } from './showcase'
 import type { CardSlot, GameState, StageKind, StageResult, StatKey, Tally } from './types'
@@ -18,6 +19,8 @@ export interface StageSpec {
 
 // 卒業大会の予選の順位は、点数から決める（engine.ts）。center 点で真ん中の順位、scale が小さいほど点の差が順位に効く
 export const GRAD_PRELIM_RANK = { center: 105, scale: 9, finalists: 8 }
+// 決勝の順位も点数から決める（engine.ts）。center 点で8組の真ん中
+export const GRAD_FINAL_RANK = { center: 125, scale: 10 }
 // 決勝に残れる点の目安（組数で少し変わる）。結果画面の内訳に出す
 export function gradFinalLine(groups: number): number {
   // 順位は round((1 − p) × 組数) ＋ 0〜2。8位に入るには (1 − p) × 組数 がおよそ7以下
@@ -135,11 +138,9 @@ export function netaComplete(state: GameState): boolean {
   return SLOTS.every((s) => state.neta.cards[s])
 }
 
-export function cardPower(state: GameState): number {
-  return SLOTS.reduce((sum, s) => {
-    const id = state.neta.cards[s]
-    return sum + (id ? CARD_BY_ID[id].power : 0)
-  }, 0)
+// ネタ帳の点（素点＋客との相性＋展開の練り−飽き）。内訳は neta.ts
+export function cardPower(state: GameState, kind: StageKind): number {
+  return netaPoints(state, kind).total
 }
 
 interface Breakdown {
@@ -150,14 +151,16 @@ interface Breakdown {
   luck: number
   cond: number
   mods: number
+  neta: NetaPoints
 }
 
 // ネタの点数を計算する。lines には客席の反応やスキルの発動を書き足す
 export function scoreStage(state: GameState, spec: StageSpec, rng: Rng, lines: string[]): { score: number; b: Breakdown } {
   const style = state.player.style
-  const b: Breakdown = { cards: 0, stats: 0, polish: 0, partner: 0, luck: 0, cond: 0, mods: 0 }
+  const b: Breakdown = { cards: 0, stats: 0, polish: 0, partner: 0, luck: 0, cond: 0, mods: 0, neta: netaPoints(state, spec.kind) }
 
-  b.cards = cardPower(state)
+  b.cards = b.neta.total
+  if (b.neta.bored) lines.push(spec.kind === 'grad_final' ? '予選と同じ題材。客席は、もうこのネタを知っている。' : '前の舞台と同じ題材。講師も同期も、もうこのネタを知っている。')
   if (!netaComplete(state)) {
     b.mods -= 20
     lines.push('ネタが最後までできていない。')
@@ -185,13 +188,8 @@ export function scoreStage(state: GameState, spec: StageSpec, rng: Rng, lines: s
   for (const slot of SLOTS) {
     const id = state.neta.cards[slot]
     if (!id) continue
-    const card = CARD_BY_ID[id]
-    if (card.style !== 'both' && card.style !== style) b.mods -= 4
-    const tags = card.tags ?? []
-    if (tags.includes('niche')) {
-      if (spec.audience === 'general') b.mods -= 3
-      if (spec.audience === 'judge' || spec.audience === 'teacher') b.mods += 2
-    }
+    // 型と客の相性は、ネタ帳の点（b.neta）に入っている
+    const tags = CARD_BY_ID[id]?.tags ?? []
     if (tags.includes('word') && has(state, 'kotoba')) b.mods += 2
     if (slot === 'tsukami' && has(state, 'tsukami')) b.mods += 3
   }
@@ -255,7 +253,8 @@ function pickComment(state: GameState, b: Breakdown, level: number, rng: Rng): s
   if (has(state, 'shiagari') && level >= 1) return '「仕上がっとるな」（それ以上は何も言われなかった）'
   if (state.neta.polish < 30) return rng.pick(['「言わされとる感があるな」', '「練習してへんやろ。学芸会ちゃうぞ」'])
   // ウケた回に「おもんない」や盗作の決めつけは言わない（順位と講評が食い違わないように）
-  if (b.cards < 30)
+  // 札が客に合っていない・練れていない・飽きられている日
+  if (b.cards < 26)
     return level >= 2
       ? rng.pick(['「どっかで見たことあるな。……まあ、ウケたらそれがお前らのや」', '「ウケたんは認める。次は、お前らしか言わんことを入れてこい」', '「なんでおもろいと思った？ ……客は笑ろてたけどな」'])
       : rng.pick(['「おもんない」', '「どっかで見たことあるな。お前らやないとあかん理由が、まだない」', '「なんでおもろいと思った？」'])
@@ -352,7 +351,11 @@ function explain(state: GameState, kind: StageKind, b: Breakdown, showcase: Grad
     const parts = [n('great') && `ドッ${n('great')}`, n('good') && `クスッ${n('good')}`, n('miss') && `シーン${n('miss')}`].filter(Boolean)
     rows.push({ label: '見せ場の出来', text: `${parts.join('・')}（${signed(showcaseBonus(showcase, kind))}点）` })
   }
-  const base = [`ネタ${Math.round(b.cards)}`, `能力${Math.round(b.stats)}`, `完成度${Math.round(b.polish)}`]
+  // ネタ帳の札がどう効いたか（相性・練り・飽き）
+  const n = b.neta
+  const neta = [`札${n.base}`, n.fit && `客との相性＋${n.fit}`, n.neri && `練り＋${n.neri}`, n.bored && `飽き−${-n.bored}`].filter(Boolean)
+  rows.push({ label: 'ネタ帳', text: `${neta.join('、')}（${n.total}点）` })
+  const base = [`ネタ帳${Math.round(b.cards)}`, `能力${Math.round(b.stats)}`, `完成度${Math.round(b.polish)}`]
   if (state.partner) base.push(`相方${Math.round(b.partner)}`)
   rows.push({ label: 'ネタと能力', text: `${base.join('＋')}（${Math.round(b.cards + b.stats + b.polish + b.partner)}点）` })
   const cond =
@@ -438,6 +441,7 @@ export function performStage(state: GameState, kind: StageKind, rng: Rng, showca
     tally,
     summary: summarize(state, spec, tally, rank, field),
     ...(rank ? { rank } : {}),
+    neta: { ...state.neta.cards },
     why: explain(state, kind, b, showcase, !!accident, spec.difficulty + ramp),
   }
 }

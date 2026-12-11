@@ -7,6 +7,7 @@ import { AdvScreen } from './ui/Adv'
 import { ResultScreen } from './ui/ResultScreen'
 import { ShowcaseScreen, type ShowcaseProgress } from './ui/ShowcaseScreen'
 import { pickScenes, type Scene } from './game/showcase'
+import { momentsOf, withMoments } from './game/bestLine'
 import { WeekScreen } from './ui/WeekScreen'
 import { AlbumScreen } from './ui/AlbumScreen'
 import { ErrorBoundary } from './ui/ErrorBoundary'
@@ -315,7 +316,9 @@ function Game() {
           onProgress={(progress) => setScProgress({ at: showcaseAt(game, ev.kind), progress })}
           onDone={(grades) =>
             guard(() => {
-              const next = doStage(game, grades)
+              // 見せ場で言った一言を、舞台の記録に残す（通信簿の「今年いちばんウケた一言」になる）
+              const said = scProgress?.at === showcaseAt(game, ev.kind) ? scProgress.progress.picks : []
+              const next = withMoments(doStage(game, grades), said.length === grades.length ? momentsOf(game, scenes, said) : [])
               setScenes(null)
               setScProgress(null)
               setGame(next)

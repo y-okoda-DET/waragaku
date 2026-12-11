@@ -157,7 +157,8 @@ describe('Q-01・Q-03 セーブと再開', () => {
       resume: { popup: { title: 1 }, stageShown: true },
     })!
     expect(r.state.pending).toEqual([{ type: 'story', key: 'taichou' }])
-    expect(r.state.neta.cards.ochi).toBeNull()
+    // 今の版にない札が組んであったら、入学のときの札に戻す（枠を空けたままにしない）
+    expect(r.state.neta.cards.ochi).toBe('o_mouee')
     expect(r.state.cards).not.toContain('kieta_fuda')
     expect(r.state.lastStage).toBeNull()
     expect(r.state.weekLog).toEqual([])
@@ -207,37 +208,57 @@ describe('D-02 漫才ボケの3択と対応力', () => {
     s.stats.adlib = adlib
     return s
   }
-  it('芸風と客の好みが違っても、対応力が線を越えれば客に合わせたボケでドッ', () => {
+  // 展開の札を、その舞台の客の好みと違う型にしておく（札の後押しが無い日）
+  const offCard = (s: GameState, kind: StageKind) => {
+    s.neta.cards.tenkai = AUDIENCE_TASTE[STAGES[kind].audience].lean === 'oudou' ? 'k_aruaru' : 'k_shabekuri'
+    return s
+  }
+  it('芸風も札の型も客の好みと違っても、対応力が線を越えれば客に合わせたボケでドッ', () => {
     const kinds: StageKind[] = ['netamise', 'sankou', 'tozai', 'grad_prelim', 'grad_final']
     expect(kinds.map(adlibLine)).toEqual([30, 40, 48, 48, 52])
+    expect(kinds.map((k) => AUDIENCE_TASTE[STAGES[k].audience].lean)).toEqual(['oudou', 'beta', 'beta', 'beta', 'beta'])
     for (const kind of kinds) {
       const line = adlibLine(kind)
-      const low = shuru(line - 1)
+      const crowd = AUDIENCE_TASTE[STAGES[kind].audience].lean
+      const low = offCard(shuru(line - 1), kind)
       expect(playerLean(low)).toBe('shuru')
-      expect(AUDIENCE_TASTE[STAGES[kind].audience].lean).toBe('oudou')
       // 届かなければ、どれを選んでも最高でクスッ
-      expect([gradeWord(low, kind, 'shuru'), gradeWord(low, kind, 'oudou'), gradeWord(low, kind, 'flat')]).toEqual(['good', 'good', 'miss'])
+      for (const f of ['shuru', 'oudou', 'beta'] as const) expect(gradeWord(low, kind, f)).toBe('good')
       expect(canGreatWord(low, kind)).toBe(false)
       expect(leanNote(low, kind)).toContain(`対応力${line}`)
       expect(leanNote(low, kind)).toContain(`今${line - 1}`)
-      const high = shuru(line)
-      expect([gradeWord(high, kind, 'shuru'), gradeWord(high, kind, 'oudou'), gradeWord(high, kind, 'flat')]).toEqual(['good', 'great', 'miss'])
+      const high = offCard(shuru(line), kind)
+      for (const f of ['shuru', 'oudou', 'beta'] as const) expect(gradeWord(high, kind, f)).toBe(f === crowd ? 'great' : 'good')
       expect(canGreatWord(high, kind)).toBe(true)
     }
   })
-  it('芸風と客の好みが合う日は、今までどおり芸風のボケがドッで、もう片方は外れ', () => {
+  it('対応力が足りなくても、展開の札の型を客に合わせて組めばドッが出せる', () => {
     const s = shuru(10)
-    expect([gradeWord(s, 'live', 'shuru'), gradeWord(s, 'live', 'oudou')]).toEqual(['great', 'miss'])
+    // 門出の客はベタ好み。あるある（ベタ）を組んでいればドッ、しゃべくり（王道）ならクスッまで
+    s.neta.cards.tenkai = 'k_aruaru'
+    expect(gradeWord(s, 'grad_prelim', 'beta')).toBe('great')
+    expect(leanNote(s, 'grad_prelim')).toBe('客とは違うが、札の型が客に合う')
+    s.neta.cards.tenkai = 'k_shabekuri'
+    expect(gradeWord(s, 'grad_prelim', 'beta')).toBe('good')
+  })
+  it('芸風と客の好みが合う日は、芸風のボケがドッ。どこにも掛からない返しはシーン', () => {
+    const s = shuru(10)
+    s.neta.cards.tenkai = 'k_aruaru'
+    expect([gradeWord(s, 'live', 'shuru'), gradeWord(s, 'live', 'beta'), gradeWord(s, 'live', 'oudou')]).toEqual(['great', 'good', 'miss'])
     expect(leanNote(s, 'live')).toBe('今日の客と合う')
   })
-  it('大学お笑い（学生お笑い臭）でも、対応力を上げれば門出でドッが出せる', () => {
+  it('大学お笑い（学生お笑い臭）でも、対応力を上げるか、札を客に合わせれば門出でドッが出せる', () => {
     const s = endEvents(drain(createGame({ name: '山田太郎', callName: 'ヤマダ', role: 'boke', style: 'manzai', seed: 3, background: 'circle' })))
     expect(playerLean(s)).toBe('shuru')
+    s.neta.cards.tenkai = 'k_shabekuri'
     s.stats.adlib = 20
     expect(canGreatWord(s, 'grad_prelim')).toBe(false)
     s.stats.adlib = 60
     expect(canGreatWord(s, 'grad_prelim')).toBe(true)
     expect(canGreatWord(s, 'grad_final')).toBe(true)
+    s.stats.adlib = 20
+    s.neta.cards.tenkai = 'k_aruaru'
+    expect(canGreatWord(s, 'grad_prelim')).toBe(true)
   })
 })
 

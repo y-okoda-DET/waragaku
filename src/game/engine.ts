@@ -1,8 +1,11 @@
 import { BACKGROUND_BY_ID, PLAYER_LOOK } from './data/backgrounds'
-import { CARDS, STARTER_CARDS } from './data/cards'
+import { CARDS, CARD_BY_ID, FIRST_NETA, migrateCards, starterCards, usable } from './data/cards'
+import { NETA, cardIntro, inHouse, topicCard, usesOf } from './neta'
+import { showcaseCount } from './showcase'
 import { TOTAL_TURNS, expectedClassmates, turnOf, weekInfo } from './data/calendar'
 import { CIRCLE_PARTNER, INITIAL_SENIORS, PARTNER_CANDIDATES } from './data/people'
 import { DEV_STORIES, classmatesOf, scheduleBondEvent, seniorDrama, tie } from './bonds'
+import { advanceRoster, newRoster } from './roster'
 import { KODAWARI, applyKodawari, kodawariOf } from './kodawari'
 import { TUNING, addSkill, clamp, count, gain, has, push, removeSkill, story, withGainScale, yen } from './core'
 import { STORIES, applyQueue, queueHead } from './events'
@@ -12,9 +15,10 @@ import { LUCKY, LUCKY_CHANCE } from './data/lucky'
 import { RIVAL_SCHEDULE } from './rivalEvents'
 import { CAREER_SCENES, careerEvents, pickFlag } from './careers'
 import { Rng } from './rng'
-import { GRAD_PRELIM_RANK, STAGES, performStage } from './stage'
+import { GRAD_FINAL_RANK, GRAD_PRELIM_RANK, STAGES, performStage } from './stage'
 import type { ShowcaseGrade } from './showcase'
 import { STAT_KEYS, STAT_LABEL, type CardSlot, type Gender, type GameState, type Origin, type Role, type StageKind, type StageResult, type StatKey, type Stats, type Style } from './types'
+import type { Card } from './types'
 
 const FINALISTS = GRAD_PRELIM_RANK.finalists
 
@@ -79,8 +83,11 @@ export function createGame(raw: NewGameInput): GameState {
     staffEval: 10,
     fans: 0,
     risk: 0,
-    cards: [...STARTER_CARDS, ...(bg.cards ?? [])],
-    neta: { cards: { tsukami: 't_jikoshoukai', tenkai: input.style === 'conte' ? 'k_konbini' : 'k_aruaru', ochi: input.style === 'conte' ? 'o_hanten' : 'o_mouee' }, polish: 15 },
+    cards: starterCards(input.style, bg.cards),
+    neta: { cards: { ...FIRST_NETA[input.style] }, polish: 15 },
+    netaUses: {},
+    netaShown: {},
+    netaLast: null,
     teacherEval: 20,
     classRank: 'none',
     classmates: 300,
@@ -104,6 +111,8 @@ export function createGame(raw: NewGameInput): GameState {
     for (const sr of s.seniors) sr.respect = clamp(sr.respect + 5)
   }
   for (const id of s.skills) s.counters[`got_${id}`] = 1
+  // 同期の名簿の種（どの出席番号に線が引かれるか）。週の乱数とは別に持つ
+  s.roster = newRoster(s.rng)
   s.flags.intro = true
   s.flags.met_haibara = true // 入学式で会う
   story(s, 'nyugaku')
@@ -131,6 +140,8 @@ export const BAITO_PAY = 30000 // バイト1回（苦学生は1.25倍、まか�
 const BAITO_COND = 8
 const JISHUREN_COND = 7
 const NETA_POLISH = 2
+// ネタ作りで新しい札を思いつく割合（思いつかなかった日は、いまの展開の札が1回ぶん練れる）
+const NEW_CARD = { base: 0.6, oni: 0.85 }
 export const DAY_COST = { jishulive: 2000, kangeki: 1500 } satisfies Partial<Record<DayAction['type'], number>>
 export const NIGHT_COST: Record<string, number> = { douki: 2000 }
 // 来週の家賃と食費。これが払えないと、昼はバイトしか選べない
@@ -138,24 +149,47 @@ export function weeklyNeed(s: GameState): number {
   return 5000 + (s.player.origin === 'tokyo' && !s.flags.isourou ? 10000 : 0) + (has(s, 'rouhi') ? 3000 : 0)
 }
 
+// 新しい札を1枚引いて、持ち札に足す。自分の芸風で使える札だけ。まだ手薄な枠・型の札が出やすい（持ち駒が広がるように）
+export function drawCard(s: GameState, rng: Rng): Card | null {
+  const fresh = CARDS.filter((c) => usable(c, s.player.style) && !s.cards.includes(c.id))
+  if (!fresh.length) return null
+  const owned = s.cards.map((id) => CARD_BY_ID[id]).filter(Boolean)
+  // その枠にまだ1枚も無い型は、4倍出やすい（入学のときはシュールの札が無い。寄席と賞レースの客はシュール好み）。
+  // 展開の札（見せ場の題材）は2.5倍出やすい（1年で題材が3〜5つに増えるくらい。門出は予選と決勝で2本要る）
+  const weight = fresh.map((c) => {
+    const same = owned.filter((o) => o.slot === c.slot && o.kata === c.kata).length
+    return (c.slot === 'tenkai' ? 2.5 : 1) * (same ? 1 / (1 + same) : 4)
+  })
+  let x = rng.next() * weight.reduce((a, b) => a + b, 0)
+  const i = weight.findIndex((v) => (x -= v) < 0)
+  const card = fresh[i < 0 ? fresh.length - 1 : i]
+  s.cards.push(card.id)
+  return card
+}
+
 function applyDay(s: GameState, a: DayAction, rng: Rng): void {
   const log = s.weekLog
   switch (a.type) {
     case 'neta': {
       gain(s, 'idea', has(s, 'ryousan') ? 3.5 : 2.5)
+      // 書くのは、言葉を選ぶ作業でもある（ネタ作りに寄せた年が、発想力だけ伸びて損をしないように）
+      gain(s, 'word', 1)
       // 書いているうちに、今のネタの直しどころも見つかる（ネタ作りばかりの年が、完成度で大きく損をしないように）
       s.neta.polish = clamp(s.neta.polish + NETA_POLISH)
       s.condition = clamp(s.condition - 8)
       count(s, 'neta')
       log.push(flavor('netazukuri', rng))
-      if (rng.chance(has(s, 'netacho_oni') ? 0.7 : 0.4)) {
-        const fresh = CARDS.filter((c) => !s.cards.includes(c.id))
-        if (fresh.length) {
-          // 発想力が高いほど強いカードを引きやすい
-          const sorted = [...fresh].sort((x, y) => x.power - y.power)
-          const idx = Math.min(sorted.length - 1, Math.floor(rng.next() * sorted.length * (0.4 + s.stats.idea / 120)))
-          s.cards.push(sorted[idx].id)
-          log.push(flavor('neta_card', rng, { card: sorted[idx].name }))
+      // 新しい札を思いつくか、いま組んでいる展開の札を書き直して練るか（どちらも無い日は無い）
+      const card = rng.chance(has(s, 'netacho_oni') ? NEW_CARD.oni : NEW_CARD.base) ? drawCard(s, rng) : null
+      if (card) {
+        log.push(flavor('neta_card', rng, { card: card.name }))
+        // どんなネタで、何に効くか。ネタ帳で組み替えられる
+        log.push(`「${card.name}」——${cardIntro(card, s.player.style)}`)
+      } else {
+        const now = topicCard(s)
+        if (usesOf(s, now.id) < NETA.ohako) {
+          s.netaUses = { ...s.netaUses, [now.id]: usesOf(s, now.id) + 1 }
+          log.push(`いま組んでいる「${now.name}」を、頭から書き直した。舞台に1回かけたぶん、練れた${usesOf(s, now.id) >= NETA.ohako ? '。もう十八番と呼んでいい' : ''}。`)
         }
       }
       break
@@ -553,7 +587,14 @@ export function doStage(prev: GameState, showcase: ('great' | 'good' | 'miss')[]
   s.weekLog = []
   withRng(s, (rng) => {
     const r = performStage(s, ev.kind, rng, showcase)
-    if (!r.unseen) withGainScale(TUNING.stage, () => applyStageEffects(s, r, rng))
+    if (!r.unseen) {
+      withGainScale(TUNING.stage, () => applyStageEffects(s, r, rng))
+      // 舞台にかけた展開の札は、1回ぶん練れる。次に同じ札をかけたら、その札の次の見せ場が出る
+      const id = topicCard(s).id
+      s.netaUses = { ...s.netaUses, [id]: (s.netaUses?.[id] ?? 0) + 1 }
+      s.netaShown = { ...s.netaShown, [id]: (s.netaShown?.[id] ?? 0) + showcaseCount(ev.kind) }
+      if (inHouse(ev.kind)) s.netaLast = id
+    }
     s.lastStage = r
     s.stageHistory.push(r)
   })
@@ -591,6 +632,8 @@ function applyStageEffects(s: GameState, r: GameState['lastStage'] & {}, rng: Rn
   count(s, `level${r.level}`)
   if (r.level === 0) count(s, 'suberi')
   if (spec.big && r.level === 3) count(s, 'bigLevel3')
+  // 見せ場を全部決めて、爆笑を取った舞台（独壇場）
+  if (r.tally?.dokudan) count(s, 'dokudan')
   if (spec.audience === 'general' && r.level >= 2) count(s, 'generalUke')
   if (r.level >= 2 && s.neta.cards.tsukami) count(s, 'tsukamiUke')
 
@@ -713,7 +756,7 @@ function applyStageEffects(s: GameState, r: GameState['lastStage'] & {}, rng: Rn
       break
     }
     case 'grad_final': {
-      const p = 1 / (1 + Math.exp(-(r.score - 125) / 10))
+      const p = 1 / (1 + Math.exp(-(r.score - GRAD_FINAL_RANK.center) / GRAD_FINAL_RANK.scale))
       const rank = Math.max(1, Math.min(8, Math.round((1 - p) * 8) + 1))
       r.rank = rank
       s.gradRank = rank
@@ -759,11 +802,15 @@ export function finishWeek(prev: GameState): GameState {
       if (s.classRank === 'ume') count(s, 'ume')
       if (month === 10) story(s, 'class_change')
       else if (before !== s.classRank) s.weekLog.push(`クラスが${{ none: '', ume: '梅組', take: '竹組', matsu: '松組' }[s.classRank]}に変わった。`)
+      // 上がれなかった月は、組が何で決まるかを言う（舞台で1位でも梅組のまま、の理由が分かるように）
+      else if (s.classRank !== 'matsu') s.weekLog.push(`組の見直しがあった。${s.classRank === 'ume' ? '梅組' : '竹組'}のまま。組は舞台の順位ではなく、講師の評価で決まる（いま${Math.round(s.teacherEval)}。${s.classRank === 'ume' ? '竹組は35' : '松組は55'}から）。`)
     }
     s.turn += 1
     // 同期の人数は、前の週より増えない（辞めた人は戻らない）。門出の週のあとは動かさない（門出に出た人数＝卒業式の人数）
     const roll = Math.max(90, expectedClassmates(s.turn) + rng.int(-3, 3))
     if (s.turn <= turnOf(2, 2)) s.classmates = Math.min(s.classmates, roll)
+    // 名簿に、この週に辞めた人のぶんの線を引く（線の数＝300−在籍数。名前のある人が辞めた週は、必ず1人減る）
+    advanceRoster(s)
     if (s.turn >= TOTAL_TURNS) {
       s.turn = TOTAL_TURNS
       if ((s.counters.rest ?? 0) >= 8 || has(s, 'chikoku')) story(s, 'kyusai')
@@ -782,6 +829,12 @@ export function finishWeek(prev: GameState): GameState {
 export const KUMI = { like: 80, respect: 92 }
 // 武器「苦学生」に要るバイトの回数
 export const KUGAKU_BAITO = 8
+
+// 極み「ネタの泉」に要るネタ作りの回数（量産型＋ネタ帳の鬼も要る）
+export const IZUMI_NETA = 12
+// 極み「名コンビ」の線（ネタ合わせの回数、独壇場＝見せ場を全部ドッで決めて爆笑を取った舞台の回数）
+// 相方一筋の遊び方で、高校卒業 9／120、大学お笑い 28／120、元会社員 14／120（scripts/balance.ts 120 extra）
+export const MEIKONBI = { awase: 12, dokudan: 12 }
 
 function checkSkills(s: GameState): void {
   const c = (k: string) => s.counters[k] ?? 0
@@ -808,12 +861,13 @@ function checkSkills(s: GameState): void {
   // 極みは、うまく遊ぶだけでは届かない。それぞれ違う道を最後まで通した人だけが着く
   if (has(s, 'honban') && has(s, 'tsukami') && c('bigLevel3') >= 2 && c('contestPass') >= 1)
     addSkill(s, 'bakushou', '賞レースの1回戦を抜け、2,000人のホールでも大阪の劇場でも爆笑を取った。極み「爆笑請負人」に到達した。')
-  if (has(s, 'ryousan') && has(s, 'netacho_oni') && c('neta') >= 15)
+  if (has(s, 'ryousan') && has(s, 'netacho_oni') && c('neta') >= IZUMI_NETA)
     addSkill(s, 'izumi', 'ネタ帳が何冊目か、もう数えていない。書けない日がなくなった。極み「ネタの泉」に到達した。')
   if (has(s, 'suberikaeshi') && c('ume') >= 1 && s.classRank === 'matsu' && c('bigLevel3') >= 1)
     addSkill(s, 'tatakiage', '梅組でスベり、松組まで上がり、大舞台で爆笑を取った。スベった数だけ強い。極み「叩き上げ」に到達した。')
-  if (has(s, 'aikata') && s.partner && s.partner.bond >= 100 && c('awase') >= 8 && c('mvp') >= 1)
-    addSkill(s, 'meikonbi', '合宿でMVPを取った。目を見なくても、相方の次の一言が分かる。極み「名コンビ」に到達した。')
+  // 名コンビ：相方と合わせ続け（12回）、合宿でMVPを取り、見せ場を全部決めて爆笑を取った舞台（独壇場）が12回ある組だけ（相方一筋で1〜2割）
+  if (has(s, 'aikata') && s.partner && s.partner.bond >= 100 && c('awase') >= MEIKONBI.awase && c('mvp') >= 1 && c('dokudan') >= MEIKONBI.dokudan)
+    addSkill(s, 'meikonbi', '合宿でMVPを取り、舞台を何度も2人の独壇場にした。目を見なくても、相方の次の一言が分かる。極み「名コンビ」に到達した。')
   const patron = s.seniors.find((x) => x.like >= KUMI.like && x.respect >= KUMI.respect)
   if (patron && !has(s, 'kumi')) {
     addSkill(s, 'kumi', `${patron.name}さんと仲良くなり、芸も認めてもらえた。この人が引き上げてくれる。極み「秘蔵っ子」に到達した。`)
@@ -943,8 +997,18 @@ export function sanitizeSave(raw: unknown): { state: GameState; view: ResumeView
   if (isObj(s.partner) && ['__proto__', 'constructor', 'prototype'].includes(s.partner.name as string)) return null
   if (s.partner != null && (!isObj(s.partner) || typeof s.partner.name !== 'string' || !isObj(s.partner.stats) || !isNum(s.partner.bond) || !isStrings(s.partner.skills))) return null
   // ネタ帳に、今の版にない札が残っていたら外す（点の計算で落ちないように）
-  for (const slot of ['tsukami', 'tenkai', 'ochi'] as CardSlot[]) if (s.neta.cards[slot] && !CARDS.some((c) => c.id === s.neta.cards[slot])) s.neta.cards[slot] = null
-  s.cards = s.cards.filter((id) => CARDS.some((c) => c.id === id))
+  // 持ち札は今の決まりに直す（自分の芸風で使えない札は代わりの札に。入学のときの札が欠けていたら足す）
+  s.cards = migrateCards(p.style as Style, s.cards)
+  for (const slot of ['tsukami', 'tenkai', 'ochi'] as CardSlot[]) {
+    const c = CARD_BY_ID[s.neta.cards[slot] ?? '']
+    // 組んであった札が無い・使えない・枠が違うときは、入学のときの札に戻す
+    if (!usable(c, p.style as Style) || c.slot !== slot || !s.cards.includes(c.id)) s.neta.cards[slot] = FIRST_NETA[p.style as Style][slot]
+  }
+  // 練りの記録（古いセーブにはない）。0以上の整数で、今ある札のぶんだけ残す
+  const okCount = (v: unknown): Record<string, number> => (isObj(v) ? Object.fromEntries(Object.entries(v).filter(([k, n]) => own(CARD_BY_ID, k) && Number.isInteger(n) && (n as number) >= 0 && (n as number) < 1000)) as Record<string, number> : {})
+  s.netaUses = okCount(s.netaUses)
+  s.netaShown = okCount(s.netaShown)
+  s.netaLast = typeof s.netaLast === 'string' && own(CARD_BY_ID, s.netaLast) ? s.netaLast : null
   // なくても困らないものは、空で補う
   if (typeof s.comboName !== 'string') s.comboName = ''
   if (!isNum(s.risk)) s.risk = 0
@@ -1011,11 +1075,12 @@ export function clearSave(): void {
   }
 }
 
-// ネタのカードを差し替える。ネタを変えると完成度は少し下がる
+// ネタの札を差し替える。1枚替えるごとに、完成度が少し下がる（合わせ直しのぶん）
 export function setNetaCard(prev: GameState, slot: CardSlot, cardId: string): GameState {
-  if (prev.neta.cards[slot] === cardId || !prev.cards.includes(cardId)) return prev
+  const card = CARD_BY_ID[cardId]
+  if (prev.neta.cards[slot] === cardId || !prev.cards.includes(cardId) || !usable(card, prev.player.style) || card.slot !== slot) return prev
   const s = clone(prev)
   s.neta.cards[slot] = cardId
-  s.neta.polish = Math.round(s.neta.polish * 0.75)
+  s.neta.polish = Math.max(0, s.neta.polish - NETA.swap)
   return s
 }

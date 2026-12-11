@@ -32,7 +32,7 @@ export function HowTo() {
             <li>家賃と食費は毎週かかります。足りなくなる前にバイトを入れます。</li>
             <li>休みすぎると出席不足になります。体調が悪いまま舞台に立つと、噛みます。</li>
             <li>月に一度のネタ見せや寄席では、舞台の上で「見せ場」が来ます。客席の好みを読んで、いちばんウケる一手を選びます。</li>
-            <li>ネタ帳を開くと、ツカミ・展開・オチのネタの種を入れ替えられます。数字が大きいほど強い種です。</li>
+            <li>ネタ帳を開くと、ツカミ・展開・オチのネタの種（札）を入れ替えられます。札には型（王道・シュール・ベタ）があり、その日の客の好みに合う札には◎が付きます。舞台の見せ場のお題は、「展開」の札から出ます。</li>
             <li>先輩は、仲が良いだけでは仕事に呼んでくれません。ウケたところを見せると「認め」が上がります。</li>
             <li>特殊能力の「★極み」は、めったに身につかない強い能力です。</li>
             <li>記録はこの端末のブラウザに残ります。途中でやめても、続きから遊べます。</li>
@@ -48,6 +48,8 @@ const CREDITS: { what: string; who: string; url: string }[] = [
   { what: 'タイトルの曲', who: '魔王魂', url: 'https://maou.audio/' },
   { what: '「明日のお天気」 Azell', who: 'ポケットサウンド', url: 'https://pocket-se.info/' },
   { what: '「Somehow」', who: 'Mr Kimy', url: 'https://dova-s.jp/' },
+  { what: 'そのほかの曲', who: 'DOVA-SYNDROME', url: 'https://dova-s.jp/' },
+  { what: '効果音', who: '効果音ラボ', url: 'https://soundeffect-lab.info/' },
 ]
 
 export function SoundScreen({ onBack }: { onBack: () => void }) {

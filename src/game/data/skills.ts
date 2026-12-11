@@ -36,7 +36,7 @@ export const SKILLS: SkillDef[] = [
   { id: 'kurouto', name: '玄人殺し', kind: 'buki', desc: '作家・審査員に強く刺さる（学生お笑い臭が化けた）' },
   { id: 'bakushou', name: '爆笑請負人', kind: 'kiwami', desc: '大舞台で爆発しやすい' },
   { id: 'kumi', name: '秘蔵っ子', kind: 'kiwami', desc: '先輩に引き上げてもらえる' },
-  { id: 'izumi', name: 'ネタの泉', kind: 'kiwami', desc: 'どの舞台でも、ネタの出来で勝負できる' },
+  { id: 'izumi', name: 'ネタの泉', kind: 'kiwami', desc: 'どの札も、おろしたてから十八番の出来。同じ題材を続けても飽きられない' },
   { id: 'tatakiage', name: '叩き上げ', kind: 'kiwami', desc: '講師や審査員の前で、スベってきた分だけ強い' },
   { id: 'meikonbi', name: '名コンビ', kind: 'kiwami', desc: '相方との掛け合いで、どの舞台でも点が上がる' },
   // 入学時に、たまに最初から持っている

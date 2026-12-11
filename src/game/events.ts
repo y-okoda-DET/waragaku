@@ -5,7 +5,8 @@ import { YEAR_STORIES } from './yearEvents'
 import { KADODE_STORIES, RIVAL_STORIES, rivalOf } from './rivalEvents'
 import { SENPAI_STORIES } from './senpaiEvents'
 import { CAREER_STORIES, nyugakuLines, ohayoReply } from './careers'
-import { CARDS } from './data/cards'
+import { CARDS, usable } from './data/cards'
+import { cardIntro } from './neta'
 import { PARTNER_CANDIDATES } from './data/people'
 import { clamp, count, gain, has, honor, kk, push, pv, story, yen } from './core'
 import { weekInfo } from './data/calendar'
@@ -206,7 +207,7 @@ export const STORIES: Record<string, StoryDef> = {
               'ナレーション：ネタ見せは並んだ順。授業時間内に見てもらえるのは12組前後。',
               '灰原（ふつう）「後ろの方ほど、辻堂さんの機嫌が悪なるで。8組目くらいから“おもんない”の“お”しか言わへん」',
               // 最初の本番の前に、ネタ帳を開かせる（本番前の画面で入れ替えられる）
-              '灰原（笑い）「あと、本番の前にネタ帳、開いとき。ネタの種は入れ替えられる。数字の大きいほうが強いで」',
+              '灰原（笑い）「あと、本番の前にネタ帳、開いとき。ネタの種の札には、型がある。今日の客は辻堂さんやから、王道や。客の好みに合う札には◎が付くで」',
             ],
         choices: [
           { reply: EARLY_REPLY[Math.min(s.counters.queue_early ?? 0, EARLY_REPLY.length - 1)], label: QUEUE_LABEL[0], hint: QUEUE_HINT[0] },
@@ -535,11 +536,11 @@ export const STORIES: Record<string, StoryDef> = {
     }),
     resolve: (s, c, rng) => {
       if (c === 0) {
-        const fresh = CARDS.filter((x) => !s.cards.includes(x.id))
+        const fresh = CARDS.filter((x) => usable(x, s.player.style) && !s.cards.includes(x.id))
         if (fresh.length) {
           const card = rng.pick(fresh)
           s.cards.push(card.id)
-          s.weekLog.push(`新しいネタの種「${card.name}」を手に入れた。`)
+          s.weekLog.push(`新しいネタの種「${card.name}」を手に入れた。`, `「${card.name}」——${cardIntro(card, s.player.style)}`)
         }
         s.neta.polish = Math.round(s.neta.polish * 0.6)
       } else if (s.partner) s.partner.bond = clamp(s.partner.bond - 4)

@@ -4,6 +4,7 @@ import { rivalOf } from './rivalEvents'
 import { epilogueTail } from './careers'
 import { has } from './core'
 import { buildReview, type Review } from './review'
+import { bestLine, bestLineText, type BestLine } from './bestLine'
 import { Rng } from './rng'
 import { STAT_KEYS, STAT_LABEL, type GameState } from './types'
 
@@ -15,6 +16,8 @@ export interface ResultSummary {
   months: { label: string; text: string }[]
   shareText: string
   review: Review
+  // 今年いちばんウケた一言（1つもウケなかった年・記録のない古いセーブは null）
+  best: BestLine | null
 }
 
 // 遊び方で評価が分かれるように置く（scripts/balance.ts の q で分位を見る）。
@@ -63,7 +66,11 @@ export function totalScore(s: GameState): number {
 }
 
 // 次の評価まであと何点か、と、点を取りやすかったところ（結果画面で次の1周の目標にする）
-export function nextGoal(s: GameState, total: number): { rank: string; need: number; tips: string[] } | null {
+// ピンで卒業した年にだけ添える1行。ピンになるのは2月の最後の週（門出のあと）なので、ピンを選んだことで点は減っていない。
+// 「舞台でウケ続けたのに E」の理由は、総合評価の大半が能力の合計だから。それを画面で言う（点の計算は変えない）
+export const PIN_NOTE = 'ピンを選んでも、点は減らない。総合評価の大半は能力の合計で、舞台でウケた数は、直接は点にならない。'
+
+export function nextGoal(s: GameState, total: number): { rank: string; need: number; tips: string[]; note?: string } | null {
   const i = RANKS.findIndex(([min]) => total >= min)
   if (i <= 0) return null
   const [min, rank] = RANKS[i - 1]
@@ -74,7 +81,7 @@ export function nextGoal(s: GameState, total: number): { rank: string; need: num
   else if (s.gradRank !== 1) tips.push('卒業大会で優勝する（決勝進出より＋20点）')
   if (!s.skills.some((id) => SKILL_BY_ID[id]?.kind === 'kiwami')) tips.push('極みに到達する（＋40点）')
   if (s.skills.some((id) => SKILL_BY_ID[id]?.kind === 'kuse')) tips.push('クセを消す（1つにつき＋8点）')
-  return { rank, need: min - total, tips: tips.slice(0, 2) }
+  return { rank, need: min - total, tips: tips.slice(0, 2), ...(s.flags.pin ? { note: PIN_NOTE } : {}) }
 }
 
 export function rankOf(total: number): string {
@@ -202,9 +209,12 @@ export function buildEpilogue(s: GameState): ResultSummary {
 
   const gradText = s.gradRank ? (s.gradRank === 1 ? '優勝（卒業総代）' : `${s.gradRank}位`) : '-'
   const review = buildReview(s, rank)
+  const best = bestLine(s)
+  const bestText = best ? bestLineText(best) : null
   const shareText = fitForX(
     [
       `【ワラガク！卒業】${s.player.name}${pin ? '（ピン）' : s.comboName ? `（${s.comboName}）` : ''}`,
+      ...(bestText ? [bestText.full] : []),
       `同期300人→${s.classmates}人。残った。`,
       `講師の寸評「${review.oneLine.replace(/。$/, '')}」`,
       `称号：${review.title}｜総合${rank}`,
@@ -212,24 +222,41 @@ export function buildEpilogue(s: GameState): ResultSummary {
       '#ワラガク',
     ],
     review.gradeLine,
+    bestText,
   )
 
-  return { rank, total, gradText, route, months, shareText, review }
+  return { rank, total, gradText, route, months, shareText, review, best }
 }
 
 // Xの文字数の数え方（全角は2、URLは23）。上限は280
 const xWeight = (text: string): number => [...text].reduce((n, c) => n + (c.charCodeAt(0) > 0x10ff ? 2 : 1), 0)
 const X_LIMIT = 280
 
-// シェアの文の最後に公開先のURLを足す。Xの上限を超えるときは、能力ごとの評価の行（画像には載っている）を外し、
-// 名前が長くてまだ超えるなら講師の寸評も外す
-function fitForX(lines: string[], gradeLine: string): string {
+// シェアの文の最後に公開先のURLを足す。Xの上限を超えるときは、次の順に落とす（上のものほど先に落ちる）
+// 1. 能力ごとの評価の行（画像には載っている）
+// 2. 「いちばんウケた一言」の、どの舞台かの部分（一言と返しは残す）
+// 3. 講師の寸評
+// 4. 「いちばんウケた一言」を、自分の一言だけの短い形にする
+// 5. 「いちばんウケた一言」の行そのもの
+export function fitForX(lines: string[], gradeLine: string, best?: { full: string; mid: string; short: string } | null): string {
   const join = (ls: string[]) => [...ls, SITE_URL].join('\n')
   const fits = (ls: string[]) => xWeight(ls.join('\n')) + 1 + 23 <= X_LIMIT
   if (fits(lines)) return join(lines)
-  const short = lines.filter((l) => l !== gradeLine)
-  if (fits(short)) return join(short)
-  return join(short.filter((l) => !l.startsWith('講師の寸評')))
+  const noGrade = lines.filter((l) => l !== gradeLine)
+  if (fits(noGrade)) return join(noGrade)
+  const swap = (ls: string[], to: string) => ls.map((l) => (best && l === best.full ? to : l))
+  if (best && fits(swap(noGrade, best.mid))) return join(swap(noGrade, best.mid))
+  const noReview = swap(noGrade, best?.mid ?? '').filter((l) => !l.startsWith('講師の寸評'))
+  if (fits(noReview) || !best) return join(noReview)
+  const brief = noReview.map((l) => (l === best.mid ? best.short : l))
+  if (fits(brief)) return join(brief)
+  return join(noReview.filter((l) => l !== best.mid))
+}
+
+// シェア文の重さ（Xの数え方。URLは23）
+export const shareWeight = (text: string): number => {
+  const i = text.lastIndexOf('\n')
+  return xWeight(text.slice(0, i)) + 1 + 23
 }
 
 export function hasKiwami(s: GameState): boolean {

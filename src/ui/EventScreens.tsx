@@ -85,11 +85,11 @@ export function StageIntro({ state, kind, onPerform, onNeta }: { state: GameStat
             {edit ? '決めた' : '組み替える'}
           </button>
         </div>
-        <NetaPanel state={state} editable={edit} onChange={onNeta} />
+        <NetaPanel state={state} editable={edit} onChange={onNeta} kind={kind} />
       </section>
       {conditionWarning(state) && <p className="warn-note">{conditionWarning(state)}</p>}
       <Hint id="showcase" word="見せ場">
-        本番の途中で来る、自分の出番。客席の好みを読んで一手を選ぶ（または間を合わせて押す）。ここでの出来が、ウケを大きく左右する。
+        本番の途中で来る、自分の出番。お題は、ネタ帳の「展開」の札から出る。客席の好みを読んで一手を選ぶ（または間を合わせて押す）。ここでの出来が、ウケを大きく左右する。
       </Hint>
       <button className="primary big" onClick={onPerform}>
         出囃子が鳴る（本番）
@@ -166,6 +166,8 @@ export function StageResultView({ result }: { result: StageResult }) {
               <b>{w.text}</b>
             </div>
           ))}
+          {/* 「ブレ・相性」が大きく動いた回でも、次に何をすればいいかが分かるように一言添える */}
+          {result.why.some((w) => /ブレ|相性/.test(w.label)) && <p className="why-note">「ブレ・相性」は、その日の運と客席との相性。自分で動かせるのは、見せ場・ネタと能力・体調の3つ。</p>}
         </div>
       )}
     </div>

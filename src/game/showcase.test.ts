@@ -1,24 +1,32 @@
 import { describe, expect, it } from 'vitest'
-import { createGame, doStage, endEvents } from './engine'
+import { CARDS, CARD_BY_ID, FIRST_NETA, cardTopic, usable } from './data/cards'
+import { createGame, doStage, drawCard, endEvents, sanitizeSave, setNetaCard } from './engine'
+import { NETA, SLOTS, bandEdge, crowdKata, isBored, isOhako, neriLabel, netaPoints, showcaseEdge, topicCard } from './neta'
 import { Rng } from './rng'
-import { CONTE_SCENES, TSUKKOMI_SCENES, WORD_SCENES, gradeConte, gradeRole, gradeWord, pickScenes, rememberPicks, type Scene, type WordScene } from './showcase'
-import { accidentRate, conditionWarning, performStage } from './stage'
-import type { GameState, Role, StageResult, Style } from './types'
+import { CONTE_SCENES, TSUKKOMI_SCENES, WORD_SCENES, gradeConte, gradeRole, gradeWord, hintLine, pickScenes, rememberPicks, scenePool, scenePreview, showcaseCount, tsukkomiZones, wordHint, type ConteScene, type Scene, type TsukkomiScene, type WordScene } from './showcase'
+import { STAGES, accidentRate, conditionWarning, performStage } from './stage'
+import type { GameState, Role, StageKind, Style } from './types'
 
 function base(role: Role = 'boke', style: Style = 'manzai'): GameState {
   const s = endEvents(createGame({ name: 'a', callName: 'a', background: 'salaryman', origin: 'local', role, style, hairColor: '#000', outfit: 'suit', seed: 3 }))
   return { ...s, pending: [], phase: 'event' }
 }
 
-// 舞台を1つこなしたことにする
-const played = (s: GameState, n: number): GameState => ({ ...s, stageHistory: [...s.stageHistory, ...Array.from({ length: n }, () => ({ kind: 'netamise', showcase: ['good'] }) as StageResult)] })
-
 describe('見せ場の中身', () => {
-  it('どの山も24本以上あり、選択肢は シュール・王道・平凡 が1つずつ', () => {
+  it('どの山も24本以上あり、選択肢は シュール・王道・ベタ が1つずつ', () => {
     for (const pool of [WORD_SCENES, TSUKKOMI_SCENES, CONTE_SCENES]) expect(pool.length).toBeGreaterThanOrEqual(24)
-    for (const sc of WORD_SCENES) expect(sc.options.map((o) => o.flavor).sort()).toEqual(['flat', 'oudou', 'shuru'])
-    for (const sc of CONTE_SCENES) expect(sc.open.map((o) => o.flavor).sort()).toEqual(['flat', 'oudou', 'shuru'])
+    for (const sc of WORD_SCENES) expect(sc.options.map((o) => o.flavor).sort()).toEqual(['beta', 'oudou', 'shuru'])
+    for (const sc of CONTE_SCENES) expect(sc.open.map((o) => o.flavor).sort()).toEqual(['beta', 'oudou', 'shuru'])
     for (const sc of [...WORD_SCENES, ...TSUKKOMI_SCENES]) expect(sc.conte).toBeUndefined()
+  })
+
+  it('同じ文の見せ場が2つ無く、自分のセリフに一人称を置いていない（相方が岸辺のときの言い換えのため）', () => {
+    const keys = [...WORD_SCENES.map((s) => s.furi), ...TSUKKOMI_SCENES.map((s) => s.boke), ...CONTE_SCENES.map((s) => s.role)]
+    expect(new Set(keys).size).toBe(keys.length)
+    const mine = [...WORD_SCENES.flatMap((s) => s.options.map((o) => o.text)), ...TSUKKOMI_SCENES.map((s) => s.tsukkomi), ...CONTE_SCENES.flatMap((s) => [s.uke, ...s.open.map((o) => o.text)])]
+    for (const line of mine) expect(line).not.toMatch(/僕|俺|わたし|あたし/)
+    // 結果文やシェア文で「」に入れて引くので、見せ場の台詞の中のかぎかっこは『』にしてある
+    for (const line of [...mine, ...WORD_SCENES.map((s) => s.furi), ...TSUKKOMI_SCENES.map((s) => s.boke), ...CONTE_SCENES.flatMap((s) => [s.role, s.ochi])]) expect(line).not.toMatch(/[「」]/)
   })
 
   it('コントの主人公には、担当によらずコントの見せ場（入り・役・暗転）が出る', () => {
@@ -26,18 +34,249 @@ describe('見せ場の中身', () => {
     expect(pickScenes(base('tsukkomi', 'conte'), 'netamise')[0]).toMatchObject({ kind: 'conte' })
     expect(pickScenes(base('boke', 'manzai'), 'netamise')[0].conte).toBeUndefined()
   })
+})
 
-  it('山を一周するまで同じ見せ場は出ない', () => {
-    for (const role of ['boke', 'tsukkomi'] as const)
-      for (const style of ['manzai', 'conte'] as const) {
-        const s = base(role, style)
-        const seen = new Set<Scene>()
-        for (let i = 0; i < 24; i++) seen.add(pickScenes(played(s, i), 'netamise')[0])
-        expect(seen.size).toBe(24)
-        // 大舞台の2つも別物
-        const [a, b] = pickScenes(s, 'grad_final')
-        expect(a).not.toBe(b)
+const STYLES = ['manzai', 'conte'] as const
+const ROLES = ['boke', 'tsukkomi'] as const
+const KINDS = Object.keys(STAGES) as StageKind[]
+const tenkaiOf = (style: Style) => CARDS.filter((c) => c.slot === 'tenkai' && usable(c, style))
+// 展開の札を持たせて、ネタ帳に組む
+const withTenkai = (s: GameState, id: string): GameState => ({ ...s, cards: [...new Set([...s.cards, id])], neta: { ...s.neta, cards: { ...s.neta.cards, tenkai: id } } })
+const onStage = (s: GameState, kind: StageKind): GameState => ({ ...s, phase: 'event', pending: [{ type: 'stage', kind }] })
+
+describe('ネタ帳の札と見せ場', () => {
+  it('どの札にも型と一言があり、展開の札には題材と、芸風ごとに3本以上の見せ場がある', () => {
+    for (const c of CARDS) {
+      expect(['oudou', 'shuru', 'beta']).toContain(c.kata)
+      expect(c.blurb.length).toBeGreaterThan(5)
+      expect('power' in c).toBe(false)
+    }
+    for (const style of STYLES) {
+      // 漫才用・コント用に、展開の札が10枚ずつ。型は3つともある
+      expect(tenkaiOf(style)).toHaveLength(10)
+      expect(new Set(tenkaiOf(style).map((c) => c.kata)).size).toBe(3)
+      for (const c of tenkaiOf(style)) {
+        expect(cardTopic(c, style)).not.toBe(c.name)
+        for (const kind of style === 'conte' ? (['conte'] as const) : (['word', 'tsukkomi'] as const)) expect(scenePool(c.id, kind, style).length).toBeGreaterThanOrEqual(3)
       }
+    }
+  })
+
+  it('全部の展開の札 × 漫才・コント × ボケ・ツッコミ × 全部の舞台で、見せ場が作れる', () => {
+    for (const style of STYLES)
+      for (const role of ROLES)
+        for (const c of tenkaiOf(style))
+          for (const kind of KINDS) {
+            const s = withTenkai(base(role, style), c.id)
+            const want = style === 'conte' ? 'conte' : role === 'boke' ? 'word' : 'tsukkomi'
+            const scenes = pickScenes(s, kind)
+            expect(scenes).toHaveLength(showcaseCount(kind))
+            for (const sc of scenes) {
+              expect(sc.kind).toBe(want)
+              // その札の見せ場から出ている
+              expect(scenePool(c.id, want, style)).toContainEqual(sc)
+            }
+            if (scenes.length === 2) expect(scenes[0]).not.toEqual(scenes[1])
+            expect(scenePreview(s, kind).length).toBeGreaterThan(5)
+            // 点の計算と結果文まで通る
+            const r = performStage(s, kind, new Rng(1), scenes.map(() => 'good' as const))
+            expect(r.lines.some((l) => l.startsWith('見せ場'))).toBe(true)
+            expect(r.neta?.tenkai).toBe(c.id)
+          }
+  })
+
+  it('展開の札を替えると、見せ場のお題が替わる', () => {
+    for (const style of STYLES)
+      for (const role of ROLES) {
+        const previews = new Set(tenkaiOf(style).map((c) => scenePreview(withTenkai(base(role, style), c.id), 'netamise')))
+        expect(previews.size).toBe(10)
+      }
+    // コンビニ店員コントを組めば店、面接コントを組めば面接と会社
+    const conte = base('boke', 'conte')
+    expect((pickScenes(withTenkai(conte, 'k_konbini'), 'live')[0] as ConteScene).conte.place).toMatch(/コンビニ|カラオケ|試着室/)
+    expect((pickScenes(withTenkai(conte, 'k_mensetsu'), 'live')[0] as ConteScene).conte.place).toMatch(/面接|会社|取調室/)
+  })
+
+  it('同じ札を舞台にかけ続けると、その札の見せ場が順に出る（一周するまで同じものは出ない）', () => {
+    for (const style of STYLES)
+      for (const role of ROLES) {
+        let s = base(role, style)
+        const id = s.neta.cards.tenkai!
+        const len = scenePool(id, style === 'conte' ? 'conte' : role === 'boke' ? 'word' : 'tsukkomi', style).length
+        const seen: Scene[] = []
+        for (let i = 0; i < len; i++) {
+          s = onStage(s, 'netamise')
+          seen.push(pickScenes(s, 'netamise')[0])
+          s = doStage(s, ['good'])
+        }
+        expect(new Set(seen).size).toBe(len)
+        expect(s.netaUses?.[id]).toBe(len)
+      }
+  })
+
+  it('自分の芸風で使えない札は、持てない・組めない・引かない', () => {
+    for (const style of STYLES) {
+      const s = base('boke', style)
+      for (const id of s.cards) expect(usable(CARD_BY_ID[id], style)).toBe(true)
+      const other = CARDS.find((c) => c.slot === 'tenkai' && c.style !== 'both' && c.style !== style)!
+      // 持っていても組めない
+      const t = { ...s, cards: [...s.cards, other.id] }
+      expect(setNetaCard(t, 'tenkai', other.id)).toBe(t)
+      // 枠の違う札も組めない
+      expect(setNetaCard(s, 'tsukami', s.neta.cards.ochi!)).toBe(s)
+      // 万一組まれていても、入学のときの札の題材でしのぐ（落ちない）
+      const forced = { ...t, neta: { ...t.neta, cards: { ...t.neta.cards, tenkai: other.id } } }
+      expect(topicCard(forced).id).toBe(FIRST_NETA[style].tenkai)
+      expect(pickScenes(forced, 'grad_final')).toHaveLength(2)
+      // ネタ作りで引く札は、使える札だけ。引き切ったら null
+      const d = { ...s, cards: [...s.cards] }
+      const rng = new Rng(5)
+      for (let i = 0; i < 60; i++) {
+        const c = drawCard(d, rng)
+        if (!c) break
+        expect(usable(c, style)).toBe(true)
+      }
+      expect(drawCard(d, rng)).toBeNull()
+      expect(d.cards.length).toBe(CARDS.filter((c) => usable(c, style)).length)
+    }
+  })
+
+  it('入学のときの札は、各枠にベタと王道が1枚ずつ。どの札も素点は同じ', () => {
+    for (const style of STYLES) {
+      const s = base('boke', style)
+      for (const slot of SLOTS) {
+        const katas = s.cards.map((id) => CARD_BY_ID[id]).filter((c) => c.slot === slot).map((c) => c.kata)
+        expect(katas).toContain('beta')
+        expect(katas).toContain('oudou')
+      }
+      expect(netaPoints(s, 'netamise').base).toBe(NETA.base * 3)
+    }
+  })
+})
+
+describe('札の型と客、練りと飽き', () => {
+  it('客の好みに合う型の札は、1枚ごとに相性の点が付く', () => {
+    const s = base()
+    // 入学のときの漫才のネタは、3枚ともベタ。講師（王道）には0枚、一般のお客さん（ベタ）には3枚合う
+    expect(crowdKata('netamise')).toBe('oudou')
+    expect(crowdKata('live')).toBe('shuru')
+    expect(crowdKata('contest_manzai')).toBe('shuru')
+    for (const k of ['sankou', 'tozai', 'grad_prelim', 'grad_final'] as const) expect(crowdKata(k)).toBe('beta')
+    expect(netaPoints(s, 'netamise').fit).toBe(0)
+    expect(netaPoints(s, 'tozai').fit).toBe(NETA.fit * 3)
+    const t = setNetaCard(s, 'tenkai', 'k_shabekuri')
+    expect(netaPoints(t, 'netamise').fit).toBe(NETA.fit)
+    // 1枚替えるごとに、完成度が少し下がる
+    expect(t.neta.polish).toBe(s.neta.polish - NETA.swap)
+  })
+
+  it('展開の札は舞台にかけるたびに練れて、3回で十八番。学院の中で続けてかけると飽きられる', () => {
+    let s = base()
+    const id = s.neta.cards.tenkai!
+    expect(neriLabel(s, id)).toBe('おろしたて')
+    expect(isBored(s, 'netamise')).toBe(false)
+    s = doStage(onStage(s, 'netamise'), ['good'])
+    expect(s.lastStage?.neta?.tenkai).toBe(id)
+    expect(neriLabel(s, id)).toBe('練り1回')
+    expect(netaPoints(s, 'tozai').neri).toBe(NETA.neri)
+    // 直前の授業と同じ題材を、授業・寄席にかけると飽きられる。学院の外の舞台は飽きない
+    expect(isBored(s, 'netamise')).toBe(true)
+    expect(isBored(s, 'live')).toBe(true)
+    expect(isBored(s, 'tozai')).toBe(false)
+    expect(netaPoints(s, 'live').bored).toBe(-NETA.bored)
+    const bored = performStage(s, 'live', new Rng(1), ['good'])
+    expect(bored.lines.some((l) => l.includes('もうこのネタを知っている'))).toBe(true)
+    expect(bored.why?.some((w) => w.label === 'ネタ帳' && w.text.includes('飽き'))).toBe(true)
+    // 別の題材をはさめば、また掛けられる
+    s = doStage(onStage(setNetaCard(s, 'tenkai', 'k_shabekuri'), 'live'), ['good'])
+    expect(isBored(setNetaCard(s, 'tenkai', id), 'netamise')).toBe(false)
+    s = doStage(onStage(setNetaCard(s, 'tenkai', id), 'netamise'), ['good'])
+    s = doStage(onStage(s, 'tozai'), ['good', 'good'])
+    expect(isOhako(s, id)).toBe(true)
+    expect(neriLabel(s, id)).toBe('十八番')
+    expect(netaPoints(s, 'tozai').neri).toBe(NETA.neri * NETA.neriMax)
+  })
+
+  it('門出の決勝で、予選と同じ題材をかけると飽きられる', () => {
+    let s = base()
+    s = doStage(onStage(s, 'grad_prelim'), ['good', 'good'])
+    expect(isBored(s, 'grad_final')).toBe(true)
+    expect(netaPoints(s, 'grad_final').bored).toBeLessThan(-NETA.bored)
+    expect(isBored(setNetaCard(s, 'tenkai', 'k_shabekuri'), 'grad_final')).toBe(false)
+  })
+
+  it('極み「ネタの泉」があれば、おろしたての札でも十八番で、飽きられない', () => {
+    let s = base()
+    s = doStage(onStage(s, 'netamise'), ['good'])
+    const izumi = { ...s, skills: [...s.skills, 'izumi'] }
+    expect(isBored(izumi, 'netamise')).toBe(false)
+    expect(isOhako(izumi, 'k_shabekuri')).toBe(true)
+    expect(netaPoints(izumi, 'netamise').neri).toBe(NETA.neri * NETA.neriMax)
+  })
+
+  it('「ピンときた」は、発想力が高くても、その見せ場に効く札（ツカミ・オチ）が客に合う日だけ', () => {
+    const s = { ...base(), stats: { ...base().stats, idea: 99 } }
+    // 入学のときのツカミとオチはベタ。講師（王道）の日は光らない
+    expect(wordHint(s, 'netamise', showcaseEdge(s, 'netamise', 0, 1))).toBe(false)
+    // ツカミを王道の札にすると、最初の見せ場で光る
+    const t = setNetaCard(s, 'tsukami', 't_aisatsu')
+    expect(wordHint(t, 'netamise', showcaseEdge(t, 'netamise', 0, 1))).toBe(true)
+    // 発想力が線に届かなければ、札が合っていても光らない
+    expect(wordHint({ ...t, stats: { ...t.stats, idea: hintLine('netamise') - 1 } }, 'netamise', showcaseEdge(t, 'netamise', 0, 1))).toBe(false)
+    // 大舞台：ツカミは1つ目、オチは2つ目の見せ場にだけ効く
+    const e0 = showcaseEdge(s, 'tozai', 0, 2)
+    const e1 = showcaseEdge(s, 'tozai', 1, 2)
+    expect([e0.tsukami, e0.ochi, e1.tsukami, e1.ochi]).toEqual([true, false, false, true])
+    // 札が合う日は、間・役・暗転の帯が広がり、飽きられた日は狭まる
+    expect(bandEdge(e0)).toBeGreaterThan(1)
+    expect(bandEdge({ tsukami: false, ochi: false, ohako: false, bored: true })).toBeLessThan(1)
+    const sc = pickScenes(base('tsukkomi'), 'tozai')[0] as TsukkomiScene
+    const z1 = tsukkomiZones(s, sc, 'tozai')
+    const z2 = tsukkomiZones(s, sc, 'tozai', bandEdge(e0))
+    expect(z2.great.to - z2.great.from).toBeGreaterThan(z1.great.to - z1.great.from)
+  })
+})
+
+describe('古いセーブのネタ帳', () => {
+  // 札に数字があった頃のセーブ：練りの記録が無く、芸風で使えない札も混じっている
+  const old = (style: Style, cards: string[], neta: Record<string, string | null>) => {
+    const raw = JSON.parse(JSON.stringify(base('boke', style))) as Record<string, unknown>
+    delete raw.netaUses
+    delete raw.netaShown
+    delete raw.netaLast
+    raw.cards = cards
+    raw.neta = { cards: neta, polish: 40 }
+    raw.stageHistory = [{ kind: 'netamise', score: 60, level: 2, lines: ['a'], showcase: ['good'] }]
+    return raw
+  }
+
+  it('使えない札は代わりの札に替え、組んであった札が使えなければ入学のときの札に戻す', () => {
+    // コントの主人公が、漫才向きの札（しゃべくり・「もうええわ」）を持ち、組んでいた
+    const r = sanitizeSave(old('conte', ['t_jikoshoukai', 'k_shabekuri', 'o_mouee', 'k_konbini', 'o_hanten', 'k_intelli', 'kieta_fuda'], { tsukami: 't_jikoshoukai', tenkai: 'k_shabekuri', ochi: 'o_mouee' }))!.state
+    for (const id of r.cards) expect(usable(CARD_BY_ID[id], 'conte')).toBe(true)
+    expect(r.cards).toEqual(expect.arrayContaining(['k_konbini', 'k_mensetsu', 'o_shitsurei', 'o_hanten', 't_settei', 'k_kyousei']))
+    expect(r.neta.cards).toEqual({ tsukami: 't_jikoshoukai', tenkai: 'k_konbini', ochi: 'o_hanten' })
+    expect(r.netaUses).toEqual({})
+    expect(r.netaLast).toBeNull()
+    // そのまま舞台に立てて、札の記録も付く
+    const next = doStage(onStage(r, 'grad_final'), ['great', 'good'])
+    expect(next.lastStage?.neta?.tenkai).toBe('k_konbini')
+    expect(next.netaUses).toEqual({ k_konbini: 1 })
+    // 古い舞台の記録（札の欄なし）が混じっていても、門出の決勝の飽きの判定で落ちない
+    expect(isBored(r, 'grad_final')).toBe(false)
+  })
+
+  it('組んであった札が今も使えるなら、そのまま残す。壊れた練りの記録は捨てる', () => {
+    const raw = old('manzai', ['t_jikoshoukai', 'k_aruaru', 'o_mouee', 'k_wordsen', 'o_meta'], { tsukami: 't_jikoshoukai', tenkai: 'k_wordsen', ochi: 'o_meta' })
+    raw.netaUses = { k_wordsen: 2, kieta_fuda: 3, k_aruaru: -1, __proto__x: 1, k_tendon: 'x' }
+    raw.netaShown = 'x'
+    raw.netaLast = 'kieta_fuda'
+    const r = sanitizeSave(raw)!.state
+    expect(r.neta.cards).toEqual({ tsukami: 't_jikoshoukai', tenkai: 'k_wordsen', ochi: 'o_meta' })
+    expect(r.netaUses).toEqual({ k_wordsen: 2 })
+    expect(r.netaShown).toEqual({})
+    expect(r.netaLast).toBeNull()
+    expect(pickScenes(r, 'netamise')[0].kind).toBe('word')
   })
 })
 

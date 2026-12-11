@@ -1,5 +1,5 @@
 // ワラガクを最初から最後まで自動で遊び、画面の写真と台本の記録を残す
-// 使い方: node play.mjs <出力先> career=fresh|circle|salaryman style=manzai|conte gender=male|female role=boke|tsukkomi skill=good|mid|poor choice=first|last|random|rotate plan=balanced|lazy|social url=http://localhost:4173/ shots=160 w=390 h=844 stop=<turn>
+// 使い方: node play.mjs <出力先> career=fresh|circle|salaryman style=manzai|conte gender=male|female role=boke|tsukkomi skill=good|mid|poor choice=first|last|random|rotate plan=balanced|lazy|social neta=auto|keep|always url=http://localhost:4173/ shots=160 w=390 h=844 stop=<turn>
 import { chromium } from 'playwright'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -56,7 +56,7 @@ await page.evaluate((O) => {
   }
   const seen = new Set()
   const shotOnce = async (sig, name, full) => { if (seen.has(sig)) return; seen.add(sig); await sleep(120); await window.__shot(name, full) }
-  let choiceN = 0, taps = 0, lastLine = '', weekN = 0
+  let choiceN = 0, taps = 0, lastLine = '', weekN = 0, stageN = 0
   const pick = (n) => { choiceN++; return O.choice === 'first' ? 0 : O.choice === 'last' ? n - 1 : O.choice === 'random' ? Math.floor(Math.random() * n) : choiceN % n }
   const click = (el) => { taps++; el.click() }
   const raf = () => new Promise((r) => requestAnimationFrame(r))
@@ -141,6 +141,8 @@ await page.evaluate((O) => {
         weekN++
         await window.__log(`\n===== ${q('.week-head .date')?.textContent} ｜ ${q('.week-sub')?.textContent} ｜ ${q('.money')?.textContent} ｜ 体調${Math.round(st.condition)} やる気${Math.round(st.motivation)} ｜ ${qa('.stat').map((e) => e.textContent).join(' ')} ｜ ネタ${Math.round(st.neta.polish)} ｜ 相方${st.partner ? st.partner.name + st.partner.bond : 'なし'} =====`)
         if (weekN <= 3 || weekN % 6 === 0) await shotOnce('week' + weekN, 'week_' + q('.week-head .date')?.textContent)
+        // 数週に一度、育成画面からネタ帳を開いて中身を記録する（札の読み・次の客・完成度）
+        if (weekN > 2 && weekN % 5 === 0) { const b = qa('.stat-row button').find((x) => x.textContent.startsWith('ネタ帳')); if (b) { click(b); await sleep(150); await window.__log(`  ［ネタ帳（育成画面）］${q('.modal')?.innerText.replace(/\n+/g, ' ／ ').slice(0, 900)}`); await window.__shot('neta_sheet_w' + weekN, true); click(q('.modal .primary')); await sleep(80) } }
         if (weekN === 2) { for (const b of qa('.stat-row button')) { click(b); await sleep(150); await window.__shot('sheet_' + b.textContent); click(q('.modal .primary')); await sleep(80) } }
       }
       if (tab.includes('昼')) {
@@ -199,8 +201,32 @@ await page.evaluate((O) => {
       await window.__log(`  ［舞台の結果］${q('.stage-result')?.innerText.replace(/\n+/g, ' ／ ')}`)
       await window.__shot('stage_result_' + q('.studio-title')?.textContent, true)
     } else if (sc.classList.contains('event') && !sc.classList.contains('showcase')) {
-      await window.__log(`  ［本番前］${sc.innerText.replace(/\n+/g, ' ／ ').slice(0, 600)}`)
+      await window.__log(`  ［本番前］${sc.innerText.replace(/\n+/g, ' ／ ').slice(0, 900)}`)
       await window.__shot('stage_intro_' + (q('h1')?.textContent ?? ''), true)
+      // ネタ帳を組み替える（neta=keep で何もしない）。good は毎回、mid は2回に1回、poor は4回に1回だけ開く。
+      // 開いたら、枠ごとに「◎（客の好みに合う）で、飽きの付いていない札」を選ぶ。展開に◎が無ければ、いまの札が飽きられているときだけ別の札に替える
+      stageN++
+      const every = O.neta === 'keep' ? 0 : O.neta === 'always' ? 1 : O.skill === 'good' ? 1 : O.skill === 'mid' ? 2 : 4
+      const toggle = qa('button.link').find((x) => x.textContent === '組み替える')
+      if (every && toggle && stageN % every === 0) {
+        click(toggle); await sleep(120)
+        const before = qa('.neta-slot-head').map((h) => h.textContent).join(' ｜ ')
+        for (let i = 0; i < 3; i++) {
+          const slot = () => qa('.neta-slot')[i]
+          const chips = qa('.chip', slot())
+          if (!chips.length) continue
+          const on = chips.find((c) => c.classList.contains('on'))
+          const good = (c) => q('.fit', c) && !q('.warn-mark', c)
+          let want = good(on) ? on : chips.find(good)
+          if (!want && on && q('.warn-mark', on)) want = chips.find((c) => c !== on && !q('.warn-mark', c))
+          if (want && want !== on) { click(want); await sleep(120) }
+        }
+        const after = qa('.neta-slot-head').map((h) => h.textContent).join(' ｜ ')
+        await window.__log(`  ［ネタ帳］持ち札：${qa('.neta-slot').map((s) => qa('.chip', s).map((c) => c.textContent).join('、')).join(' ／ ')}\n    組む前：${before}\n    組んだ後：${after}\n    ${q('.neta-preview')?.textContent ?? ''} ｜ ${q('.neta-sum')?.textContent ?? ''}`)
+        await window.__shot('neta_edit_' + (q('h1')?.textContent ?? ''), true)
+        click(qa('button.link').find((x) => x.textContent === '決めた')); await sleep(120)
+        await window.__shot('stage_intro_after_' + (q('h1')?.textContent ?? ''), true)
+      }
     } else if (q('.conte-beats')) {
       await window.__log(`    ⇒ ${q('.conte-beats')?.innerText.replace(/\n+/g, ' ')} ${q('.sc-outcome')?.textContent}`)
       await shotOnce('conte-end' + q('.sc-outcome')?.className, 'conte_end')

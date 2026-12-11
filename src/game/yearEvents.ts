@@ -30,7 +30,7 @@ const SAKURA_DECLINED = {
 }
 
 // 卒業式で左隣にいる同期。いちばん仲のいい同期（相方以外）
-function leftNeighbor(s: GameState): string | undefined {
+export function leftNeighbor(s: GameState): string | undefined {
   const names: Record<string, string> = { mukai: '向井', dojima: '堂島', kishibe: '岸辺', hayase: '早瀬', mido: '御堂', makabe: '真壁' }
   // ピンを選んで別れた元の相方は、別の列にいる（右隣の文で触れる）ので、左隣には数えない
   const ex = PARTNER_NAMES[(s.counters.pin_ex ?? 0) - 1]

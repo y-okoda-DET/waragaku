@@ -195,16 +195,24 @@ describe('ネタ見せの見せ場', () => {
     expect(scenes[0].kind).toBe('word')
   })
 
-  it('ボケの評価は芸風と客層で変わる', () => {
+  it('ボケの評価は、客の好み・芸風・展開の札の型で変わる', () => {
     const s = base()
-    const lean = playerLean(s)
-    const other = lean === 'shuru' ? 'oudou' : 'shuru'
-    expect(gradeWord(s, 'netamise', 'flat')).toBe('miss')
-    // 講師は王道、審査員はシュールを買う
-    const teacherBest = gradeWord(s, 'netamise', 'oudou')
-    const judgeBest = gradeWord(s, 'contest_manzai', 'shuru')
-    expect(lean === 'oudou' ? teacherBest : judgeBest).toBe('great')
-    expect(gradeWord(s, lean === 'oudou' ? 'contest_manzai' : 'netamise', other)).toBe('good')
+    // 芸風は王道（発想力と表現力がつり合う）、展開の札はベタ（あるある）、対応力は低い
+    s.skills = []
+    s.stats = { ...s.stats, idea: 50, expr: 50, adlib: 10 }
+    s.cards = [...s.cards, 'k_wordsen']
+    s.neta = { ...s.neta, cards: { ...s.neta.cards, tenkai: 'k_aruaru' } }
+    expect(playerLean(s)).toBe('oudou')
+    // 講師は王道好み。芸風が王道なのでドッ。ベタは札の型どおりでクスッ、シュールはどこにも掛からずシーン
+    expect([gradeWord(s, 'netamise', 'oudou'), gradeWord(s, 'netamise', 'beta'), gradeWord(s, 'netamise', 'shuru')]).toEqual(['great', 'good', 'miss'])
+    // 審査員はシュール好み。芸風も札も違い、対応力も足りない日は、客に合わせてもクスッまで
+    expect(gradeWord(s, 'contest_manzai', 'shuru')).toBe('good')
+    // 展開をシュールの札に組み替えると、同じ返しがドッになる
+    s.neta = { ...s.neta, cards: { ...s.neta.cards, tenkai: 'k_wordsen' } }
+    expect(gradeWord(s, 'contest_manzai', 'shuru')).toBe('great')
+    // 一般のお客さんはベタ好み。「平凡」だった3つ目の返しが、いちばんの答えになる日がある
+    s.neta = { ...s.neta, cards: { ...s.neta.cards, tenkai: 'k_aruaru' } }
+    expect([gradeWord(s, 'sankou', 'beta'), gradeWord(s, 'sankou', 'oudou'), gradeWord(s, 'sankou', 'shuru')]).toEqual(['great', 'good', 'miss'])
   })
 
   it('ツッコミの間はボケごとに位置が違い、大舞台ほど狭い', () => {

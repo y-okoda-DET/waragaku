@@ -49,17 +49,18 @@ export function AlbumScreen({ album, onBack }: { album: Album; onBack: () => voi
 
       <section className="card">
         <h2>経歴</h2>
-        <div className="album-faces">
-          {CAREERS.map((c) => (
-            <Face key={c.id} chara={CAREER_FACE[c.id] ?? 'hero_m'} locked={!album.careers.includes(c.id)} />
-          ))}
-        </div>
-        <ul className="album-list">
-          {CAREERS.map((c, i) => (
-            <li key={c.id} className={album.careers.includes(c.id) ? '' : 'locked'}>
-              {!openCareers(album.runs).includes(c.id) ? `？？？（あと${i - album.runs}回卒業すると）` : album.careers.includes(c.id) ? `${c.label}（卒業済み）` : `${c.label}（まだ）`}
-            </li>
-          ))}
+        {/* 顔と札を1組ずつ並べる（どの顔がどの経歴かが分かるように）。まだ卒業していない経歴は影 */}
+        <ul className="album-list album-careers">
+          {CAREERS.map((c, i) => {
+            const open = openCareers(album.runs).includes(c.id)
+            const done = album.careers.includes(c.id)
+            return (
+              <li key={c.id} className={done ? '' : 'locked'}>
+                <Face chara={CAREER_FACE[c.id] ?? 'hero_m'} locked={!done} />
+                <span>{!open ? `？？？（あと${i - album.runs}回卒業すると）` : done ? `${c.label}（卒業済み）` : `${c.label}（まだ）`}</span>
+              </li>
+            )
+          })}
         </ul>
         {/* 経歴だけの場面。選んだ道の数を出し、まだ一度も見ていない場面は名前を伏せる */}
         {CAREERS.filter((c) => CAREER_SCENES.some((x) => x.career === c.id)).map((c) => {

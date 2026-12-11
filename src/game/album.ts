@@ -17,6 +17,9 @@ export interface Album {
   careers: string[]
   // 経歴ごとの場面で選んだ選択肢（「場面:番号」）
   careerPicks: string[]
+  // 卒業したことのある芸風（manzai／conte）と、卒業式で隣にいた相方（ピンは pin）。次の入学への誘いに使う。古い記録では空
+  styles: string[]
+  partners: string[]
   // 同じ卒業を二度数えないための印（新しい順に少しだけ持つ）
   keys: string[]
   // 最後の卒業で新しく増えたもの（結果画面を開き直しても同じ行を出すため）
@@ -53,7 +56,7 @@ export const KIND_ORDER: { kind: SkillKind; label: string }[] = [
 ]
 
 const KEY = 'lough-academy-album-v1'
-const empty = (): Album => ({ runs: 0, skills: [], routes: [], rivals: [], careers: [], careerPicks: [], keys: [] })
+const empty = (): Album => ({ runs: 0, skills: [], routes: [], rivals: [], careers: [], careerPicks: [], styles: [], partners: [], keys: [] })
 
 // 保存された中身を確かめて、欠けや形の違いを空で補う（壊れた記録でアルバムや結果画面が落ちないように）
 export function sanitizeAlbum(raw: unknown): Album {
@@ -68,7 +71,7 @@ export function sanitizeAlbum(raw: unknown): Album {
   a.bestGrad = num(r.bestGrad)
   if (a.bestScore === undefined) delete a.bestScore
   if (a.bestGrad === undefined) delete a.bestGrad
-  for (const k of ['skills', 'routes', 'rivals', 'careers', 'careerPicks', 'keys'] as const) a[k] = strings(r[k])
+  for (const k of ['skills', 'routes', 'rivals', 'careers', 'careerPicks', 'styles', 'partners', 'keys'] as const) a[k] = strings(r[k])
   if (typeof r.lastKey === 'string') {
     a.lastKey = r.lastKey
     a.lastFresh = strings(r.lastFresh)
@@ -127,6 +130,9 @@ export function recordRun(s: GameState): { album: Album; fresh: string[] } {
   if (s.gradRank && (!a.bestGrad || s.gradRank < a.bestGrad)) a.bestGrad = s.gradRank
   add(a.routes, e.route, `芸人1年目「${e.route}」`)
   if (!a.careers.includes(s.player.background)) a.careers.push(s.player.background)
+  if (!a.styles.includes(s.player.style)) a.styles.push(s.player.style)
+  const beside = s.partner?.name ?? 'pin'
+  if (!a.partners.includes(beside)) a.partners.push(beside)
   const newPicks = e.picks.filter((p) => !a.careerPicks.includes(p))
   a.careerPicks.push(...newPicks)
   if (newPicks.length) fresh.push(`経歴の場面で、新しく選んだ道：${newPicks.length}つ`)

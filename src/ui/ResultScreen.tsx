@@ -1,9 +1,12 @@
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import { buildEpilogue, nextGoal, scoreParts } from '../game/epilogue'
-import { recordRun } from '../game/album'
+import { loadAlbum, recordRun } from '../game/album'
+import { bestLineHead, bestQuote, NO_BEST_LINE } from '../game/bestLine'
+import { nextInvite } from '../game/invite'
 import type { GameState } from '../game/types'
 import { portrait } from './art'
 import { PlayerAvatar, SkillBadge } from './parts'
+import { RosterFinal } from './RosterSheet'
 import { drawShareCard } from './shareCard'
 import { track } from './track'
 import { se } from './sound'
@@ -17,6 +20,9 @@ export function ResultScreen({ state, onRestart, onAlbum }: { state: GameState; 
   const ep = useMemo(() => buildEpilogue(state), [state])
   // 卒業アルバムに書き込む。2周目からは、新しく増えたものを見せる
   const fresh = useMemo(() => recordRun(state).fresh, [state])
+  // 次の入学への誘い（この卒業を書き込んだあとの記録から、まだ見ていない道を1〜2行）
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- fresh を待ってから読む（書き込みのあとの記録を使う）
+  const invite = useMemo(() => nextInvite(loadAlbum(), state), [state, fresh])
   const [shown, setShown] = useState(0)
   const [copied, setCopied] = useState(false)
   const [copyFail, setCopyFail] = useState(false)
@@ -126,6 +132,7 @@ export function ResultScreen({ state, onRestart, onAlbum }: { state: GameState; 
                 ))}
               </ul>
             )}
+            {goal.note && <p className="goal-note">{goal.note}</p>}
           </div>
         )}
         <div className="grades">
@@ -142,6 +149,33 @@ export function ResultScreen({ state, onRestart, onAlbum }: { state: GameState; 
           <div>
             <div className="small">講師・辻堂の寸評</div>
             <p>{rv.comment}</p>
+          </div>
+        </div>
+        {/* 今年いちばんウケた一言：舞台の見せ場で実際に言った一言と、返し */}
+        <div className={`best-line ${ep.best ? '' : 'none'}`}>
+          <div className="best-head">
+            <span>{bestLineHead(ep.best)}</span>
+            {ep.best && (
+              <small>
+                {ep.best.stage}で<b>{ep.best.sound}</b>
+              </small>
+            )}
+          </div>
+          {/* 名前と言葉を2列に並べる（名前の幅は、いちばん長い名前に合わせる） */}
+          <div className="best-rows">
+            {ep.best ? (
+              ep.best.lines.map((l, i) => (
+                <Fragment key={i}>
+                  <small>{l.who === 'me' ? state.player.callName : l.who === 'partner' ? (ep.best!.partner ?? '相方') : l.text.endsWith('のコント') ? '設定' : 'フリ'}</small>
+                  <span className={`best-${l.who}`}>{bestQuote(l)}</span>
+                </Fragment>
+              ))
+            ) : (
+              <>
+                <small>{state.player.callName}</small>
+                <span className="best-me">「{NO_BEST_LINE}」</span>
+              </>
+            )}
           </div>
         </div>
         <dl className="result-facts">
@@ -167,6 +201,8 @@ export function ResultScreen({ state, onRestart, onAlbum }: { state: GameState; 
           ))}
         </dl>
       </section>
+
+      <RosterFinal state={state} />
 
       <section className="card">
         <h2>特殊能力</h2>
@@ -244,6 +280,13 @@ export function ResultScreen({ state, onRestart, onAlbum }: { state: GameState; 
           </ul>
         </section>
       )}
+      {/* 次の入学への誘い：まだ見ていない道を1〜2行 */}
+      <div className="invite">
+        <small>次の4月</small>
+        {invite.map((l) => (
+          <p key={l}>{l}</p>
+        ))}
+      </div>
       <button className="big" onClick={onAlbum}>
         卒業アルバムを見る
       </button>
