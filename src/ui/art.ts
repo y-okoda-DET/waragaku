@@ -71,7 +71,7 @@ const PLACE_BY_TITLE: Record<string, string> = {
   相方が来ない: 'ekimae',
   '「新ネタやろう！」': 'gakuya',
   貸した金: 'famires',
-  同期LINE: 'heya',
+  同期のグループ: 'heya',
   バラシ: 'heya',
   風呂なしアパート: 'heya',
   先輩の引っ越し: 'heya',
@@ -102,7 +102,7 @@ export function startPlaceOf(title: string, place?: string): string | undefined 
 // 「今週のできごと」のように場所が決まっていない画面は、その行の言葉から場所を選ぶ。上から順に先に当たったもの
 const PLACE_BY_WORD: [RegExp, string][] = [
   [/バイト|まかない|店長/, 'baito'],
-  [/飲み|ごちそう|ご馳走|居酒屋/, 'izakaya'],
+  [/飲み|ごちそう|ご馳走|居酒屋|チェーン店|同期と集ま/, 'izakaya'],
   [/ファミレス/, 'famires'],
   [/カラオケ/, 'karaoke'],
   [/公園/, 'kouen'],

@@ -17,7 +17,7 @@ export const PARTNER_CANDIDATES: Omit<Partner, 'bond' | 'role'>[] = [
   },
   {
     name: '堂島',
-    blurb: '同じ授業で一番スベっていた。でもネタ帳は分厚い。',
+    blurb: '同じ授業でいちばんスベっていた。でもネタ帳は分厚い。',
     stats: { idea: 28, word: 16, expr: 12, guts: 10, adlib: 12, stamina: 16 },
     skills: ['ryousan', 'agari'],
   },

@@ -194,7 +194,7 @@ function WordGame({ state, kind, seed, scene, partner, nextLabel, onDone }: { st
               <small>（{leanNote(state, kind)}）</small>
             </span>
           </div>
-          <p className="sc-help">{scene.conte ? `${scene.conte.me}になりきって、ボケで返す。一番ウケるのはどれ？` : 'ボケで返す。今日の客に一番ウケるのはどれ？'}</p>
+          <p className="sc-help">{scene.conte ? `${scene.conte.me}になりきって、ボケで返す。いちばんウケるのはどれ？` : 'ボケで返す。今日の客にいちばんウケるのはどれ？'}</p>
           <div className="options">
             {options.map((o, i) => (
               <button key={i} className={`option sc-opt ${hint && grades[i] === 'great' ? 'hint' : ''}`} onClick={() => setPicked(i)}>

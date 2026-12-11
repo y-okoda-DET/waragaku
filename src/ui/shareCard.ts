@@ -220,7 +220,7 @@ export async function drawShareCard(state: GameState, ep: ResultSummary): Promis
 
   // 講師の寸評
   ctx.font = `700 22px ${ROUND}`
-  const lines = wrap(ctx, `講師の寸評「${rv.oneLine}」`, 660, 2)
+  const lines = wrap(ctx, `講師の寸評「${rv.oneLine.replace(/。$/, '')}」`, 660, 2)
   lines.forEach((l, i) => ctx.fillText(l, 62, 572 + i * 32))
 
   ctx.font = `900 22px ${ROUND}`

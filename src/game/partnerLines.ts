@@ -56,7 +56,7 @@ export const PARTNER_SCRIPTS: Record<string, PartnerScript> = {
           '向井（爆笑）「それや！ 今のそのままツカミにしよ！」',
         ],
         choices: [
-          { reply: '向井（爆笑）「ほら、もう2秒使ったで！」', label: '「……採用」', hint: 'ネタの完成度＋', apply: (s) => ((s.neta.polish = clamp(s.neta.polish + 8)), bond(s, 4)) },
+          { reply: '向井（爆笑）「ほら、もう2秒使うたで！」', label: '「……採用」', hint: '完成度＋', apply: (s) => ((s.neta.polish = clamp(s.neta.polish + 8)), bond(s, 4)) },
           { reply: '向井（笑い）「お客さん、どっち見たらええか分からんな。それも採用！」', label: '「ほな、こっちは客席側から目合わせに行くわ」', hint: '対応力＋', apply: (s) => (gain(s, 'adlib', 3), bond(s, 6)) },
           { reply: '向井（落ち込み）「……普通な。……ほな60人は、また今度にしとくわ」', label: '「普通にやろ」', hint: '度胸＋', apply: (s) => gain(s, 'guts', 2) },
         ],
@@ -66,15 +66,16 @@ export const PARTNER_SCRIPTS: Record<string, PartnerScript> = {
         place: 'ekimae',
         lines: (me, s) => [
           s.flags.gasshuku_went
-            ? 'ナレーション：合宿帰りのバス。向井がスマホの写真を見せてきた。古い定食屋の前で、向井にそっくりのおっちゃんがピースしている。'
-            : 'ナレーション：ネタ合わせの帰り道。向井がスマホの写真を見せてきた。古い定食屋の前で、向井にそっくりのおっちゃんがピースしている。',
+            ? 'ナレーション：合宿帰りのバス。向井がスマホの写真を見せてきた。'
+            : 'ナレーション：ネタ合わせの帰り道。向井がスマホの写真を見せてきた。',
+          'ナレーション：古い定食屋の前で、向井にそっくりのおっちゃんがピースしている。',
           '向井（照れ）「親父の店。売れたら、ここでロケしてもらうねん」',
           '向井（笑い）「“息子さんの面白エピソードは？”って聞かれたら、親父、絶対スベるけどな」',
-          `${me}（笑い）「親父さんの顔の方がもうおもろいやん」`,
+          `${me}（笑い）「親父さんの顔のほうがもうおもろいやん」`,
         ],
         choices: [
-          { reply: '向井（照れ）「……おう。定食、大盛りで頼むわ」', label: '「売れたら、絶対行こう」', hint: '関係値＋', apply: (s) => bond(s, 8) },
-          { reply: '向井（怒り）「俺はどうなんねん！」', label: '「親父さんとコンビ組みたいわ」', hint: '対応力＋・関係値＋', apply: (s) => (gain(s, 'adlib', 2), bond(s, 5)) },
+          { reply: '向井（照れ）「……おう。定食、大盛りで頼むわ」', label: '「売れたら、絶対行こう」', hint: '相方との関係＋', apply: (s) => bond(s, 8) },
+          { reply: '向井（怒り）「俺はどうなんねん！」', label: '「親父さんとコンビ組みたいわ」', hint: '対応力＋・相方との関係＋', apply: (s) => (gain(s, 'adlib', 2), bond(s, 5)) },
         ],
       },
       {
@@ -82,12 +83,12 @@ export const PARTNER_SCRIPTS: Record<string, PartnerScript> = {
         place: 'rouka',
         lines: () => [
           'ナレーション：授業の合間。廊下の端で、向井が誰かと電話している。',
-          '向井（落ち込み）「……うん。わかってる。3月までには、決める」',
+          '向井（落ち込み）「……うん。分かってる。3月までには、決める」',
           'ナレーション：こちらに気づくと、向井はいつもの顔に戻って手を振った。',
           '向井（笑い）「おう！ 今日の昼、何食う？」',
         ],
         choices: [
-          { reply: '向井（笑い）「……ただの実家や。なんでもない。昼、カレーにしよ」', label: '「今の電話、誰？」と聞く', hint: '関係値＋', apply: (s) => bond(s, 6) },
+          { reply: '向井（笑い）「……ただの実家や。なんでもない。昼、カレーにしよ」', label: '「今の電話、誰？」と聞く', hint: '相方との関係＋', apply: (s) => bond(s, 6) },
           { reply: '向井（爆笑）「読まれてる！」', label: '「定食屋以外で」と返す', hint: 'やる気＋', apply: (s) => (s.motivation = clamp(s.motivation + 5)) },
         ],
       },
@@ -106,8 +107,8 @@ export const PARTNER_SCRIPTS: Record<string, PartnerScript> = {
         s.flags.mid_reform ? '向井（笑い）「……ほな、0.01秒にまけとくわ」' : '向井（笑い）「……6月も、それ言うてたな」',
       ],
       choices: [
-        { label: '「やれ。最後に親父さんと目合わせろ」', reply: '向井（照れ）「……おう。いちばん最後や」', hint: '関係値＋・やる気＋', apply: (s) => (bond(s, 10), (s.motivation = clamp(s.motivation + 6)), (s.flags.aikata_yama = true)) },
-        { label: '「ツカミは台本どおり。親父さんには、ネタで見せたれ」', reply: '向井（笑い）「……せやな。定食も、いつもの味がいちばんや」', hint: 'ネタの完成度＋', apply: (s) => ((s.neta.polish = clamp(s.neta.polish + 6)), bond(s, 4)) },
+        { label: '「やれ。最後に親父さんと目合わせろ」', reply: '向井（照れ）「……おう。いちばん最後や」', hint: '相方との関係＋・やる気＋', apply: (s) => (bond(s, 10), (s.motivation = clamp(s.motivation + 6)), (s.flags.aikata_yama = true)) },
+        { label: '「ツカミは台本どおり。親父さんには、ネタで見せたれ」', reply: '向井（笑い）「……せやな。定食も、いつもの味がいちばんや」', hint: '完成度＋', apply: (s) => ((s.neta.polish = clamp(s.neta.polish + 6)), bond(s, 4)) },
         { label: '「店休んでまで来たんや。それがもう答えやろ」', reply: ['向井（驚き）「……そうなん？」', '向井（照れ）「……ほな、なおさらスベられへんな」'], hint: 'やる気＋', apply: (s) => ((s.motivation = clamp(s.motivation + 8)), bond(s, 6)) },
       ],
     },
@@ -188,8 +189,8 @@ export const PARTNER_SCRIPTS: Record<string, PartnerScript> = {
           '堂島（照れ）「ほな、ゴングもボケにしたら、88個や」',
         ],
         choices: [
-          { reply: '堂島（落ち込み）「……5個。82個に、お別れや」', label: '一緒に5個まで削る', hint: 'ネタの完成度＋', apply: (s) => ((s.neta.polish = clamp(s.neta.polish + 10)), bond(s, 4)) },
-          { reply: '堂島（爆笑）「それ、89個目や」', label: '「88個目のゴング、こっちで鳴らすわ」', hint: '発想力＋・関係値＋', apply: (s) => (gain(s, 'idea', 2), bond(s, 6)) },
+          { reply: '堂島（落ち込み）「……5個。82個に、お別れや」', label: '一緒に5個まで削る', hint: '完成度＋', apply: (s) => ((s.neta.polish = clamp(s.neta.polish + 10)), bond(s, 4)) },
+          { reply: '堂島（爆笑）「それ、89個目や」', label: '「88個目のゴング、こっちで鳴らすわ」', hint: '発想力＋・相方との関係＋', apply: (s) => (gain(s, 'idea', 2), bond(s, 6)) },
           { reply: '堂島（照れ）「……読んでくれたん、お前が初めてや」', label: '87個全部読む', hint: '発想力＋＋・体調−', apply: (s) => (gain(s, 'idea', 4), (s.condition = clamp(s.condition - 8))) },
         ],
       },
@@ -197,14 +198,14 @@ export const PARTNER_SCRIPTS: Record<string, PartnerScript> = {
         title: '笑い7回',
         place: 'heya',
         lines: (me, s) => [
-          s.flags.gasshuku_went ? 'ナレーション：合宿から帰った夜。堂島からLINEが来た。' : 'ナレーション：9月のネタ見せの夜。堂島からLINEが来た。',
+          s.flags.gasshuku_went ? 'ナレーション：合宿から帰った夜。堂島からメッセージが来た。' : 'ナレーション：9月のネタ見せの夜。堂島からメッセージが来た。',
           s.flags.gasshuku_went ? '堂島（ふつう）「合宿のネタ、数えたら笑い7回やった」' : '堂島（ふつう）「今日のネタ、数えたら笑い7回やった」',
           '堂島（照れ）「4月の俺、0回やってん。……7倍や」',
           `${me}（笑い）「0の7倍は0やぞ」`,
           '堂島（爆笑）「それ、ネタ帳に書いとく」',
         ],
         choices: [
-          { reply: '堂島（笑い）「0の倍は0やけどな」', label: '「次は14回な」と返す', hint: '関係値＋', apply: (s) => bond(s, 8) },
+          { reply: '堂島（笑い）「0の倍は0やけどな」', label: '「次は14回な」と返す', hint: '相方との関係＋', apply: (s) => bond(s, 8) },
           { reply: 'ナレーション：スクショのフォルダに「堂島」というアルバムができた。', label: 'スクショして寝る', hint: '体調＋', apply: (s) => (s.condition = clamp(s.condition + 6)) },
         ],
       },
@@ -214,11 +215,11 @@ export const PARTNER_SCRIPTS: Record<string, PartnerScript> = {
         lines: (_me, s) => [
           'ナレーション：堂島のネタ帳に、知らない字でメモが挟まっていた。',
           `堂島（落ち込み）「……${rivalOf(s) === 'mido' ? '御堂' : '真壁'}に、ネタ1本書いてくれって頼まれてん。作家として」`,
-          '堂島（考え中）「書くのは好きや。でも、自分で言う方がもっと好きやと思ってた」',
+          '堂島（考え中）「書くのは好きや。でも、自分で言うほうがもっと好きやと思ってた」',
         ],
         choices: [
-          { reply: '堂島（考え中）「……そう言われると、書きたなくなるな」', label: '「書いたったらええやん」', hint: '関係値−・度胸＋', apply: (s) => (bond(s, -4), gain(s, 'guts', 2)) },
-          { reply: '堂島（笑い）「……せやな。うちらの分が先や」', label: '「うちらの分、先に書いてくれ」', hint: '関係値＋', apply: (s) => bond(s, 8) },
+          { reply: '堂島（考え中）「……そう言われると、書きたなくなるな」', label: '「書いたったらええやん」', hint: '相方との関係−・度胸＋', apply: (s) => (bond(s, -4), gain(s, 'guts', 2)) },
+          { reply: '堂島（笑い）「……せやな。うちらの分が先や」', label: '「うちらの分、先に書いてくれ」', hint: '相方との関係＋', apply: (s) => bond(s, 8) },
         ],
       },
     ],
@@ -235,8 +236,8 @@ export const PARTNER_SCRIPTS: Record<string, PartnerScript> = {
         s.flags.mid_reform ? '堂島（照れ）「数えるのだけは、得意やねん」' : '堂島（照れ）「9月は7回やった。……今日、8回にしたいねん」',
       ],
       choices: [
-        { label: '「替えよう。お前の1行で終わろう」', reply: '堂島（照れ）「……言うのは、お前やけどな」', hint: '関係値＋・やる気＋', apply: (s) => (bond(s, 10), (s.motivation = clamp(s.motivation + 6)), (s.flags.aikata_yama = true)) },
-        { label: '「いつものオチでいく。その1行は決勝用や」', reply: '堂島（笑い）「……決勝、行く気やな」', hint: 'ネタの完成度＋', apply: (s) => ((s.neta.polish = clamp(s.neta.polish + 6)), bond(s, 4)) },
+        { label: '「替えよう。お前の1行で終わろう」', reply: '堂島（照れ）「……言うのは、お前やけどな」', hint: '相方との関係＋・やる気＋', apply: (s) => (bond(s, 10), (s.motivation = clamp(s.motivation + 6)), (s.flags.aikata_yama = true)) },
+        { label: '「いつものオチでいく。その1行は決勝用や」', reply: '堂島（笑い）「……決勝、行く気やな」', hint: '完成度＋', apply: (s) => ((s.neta.polish = clamp(s.neta.polish + 6)), bond(s, 4)) },
         { label: '「その1行、お前が言え」', reply: ['堂島（驚き）「……俺が言うんか」', '堂島（笑い）「……ほな、声、出すわ。ぼそぼそやけど」'], hint: '度胸＋', apply: (s) => (gain(s, 'guts', 3), bond(s, 6)) },
       ],
     },
@@ -300,7 +301,7 @@ export const PARTNER_SCRIPTS: Record<string, PartnerScript> = {
     },
     closeNew: (me) => ['堂島（照れ）「……通った。ネタ帳に書いとく。“通った”て」', `${me}（笑い）「日記か」`],
     saved: ['堂島（考え中）「飛んだとこ、メモしとく」', '堂島（照れ）「……ウケた理由、初めて書けそうや」'],
-    cold: 'ナレーション：堂島は楽屋の隅でネタ帳を開いたまま、一行も書かずに帰っていった。',
+    cold: 'ナレーション：堂島は楽屋の隅でネタ帳を開いたまま、1行も書かずに帰っていった。',
     grad: '堂島（ふつう）「なんや、じろじろ見て。……ネタ帳、19冊目に入ったで」',
   },
 
@@ -313,15 +314,15 @@ export const PARTNER_SCRIPTS: Record<string, PartnerScript> = {
           'ナレーション：夜の公園。岸辺が台本に赤で「間」と書き込んでいる。',
           // 岸辺は標準語。舞台でツッコむときだけ関西弁になる理由を、ここで一度だけ言う（自分がボケ担当の漫才）
           ...(s.player.style === 'manzai' && s.player.role === 'boke' ? ['岸辺（ふつう）「先に言っておくけど。ツッコむときだけ、関西弁にするわ。そういう役だから」', `${me}（驚き）「役なんや」`] : []),
-          '岸辺（ふつう）「ここで3秒、間を取ります」',
-          `${me}（驚き）「漫才で3秒は事故やで」`,
+          '岸辺（ふつう）「ここで3秒、間を取る」',
+          `${me}（驚き）「舞台で3秒は事故やで」`,
           '岸辺（怒り）「事故じゃない。演出」',
           `${me}（ふつう）「客から見たら事故や」`,
           '岸辺（考え中）「……じゃあ2.5秒」',
         ],
         choices: [
-          { reply: '岸辺（怒り）「……1.5秒」', label: '「1秒で手を打とう」', hint: 'ネタの完成度＋', apply: (s) => ((s.neta.polish = clamp(s.neta.polish + 8)), bond(s, 4)) },
-          { reply: '岸辺（笑い）「お客さんが決めるなら、文句ない」', label: '3秒やってみて、客の反応で決める', hint: '表現力＋・関係値＋', apply: (s) => (gain(s, 'expr', 3), bond(s, 6)) },
+          { reply: '岸辺（怒り）「……1.5秒」', label: '「1秒で手を打とう」', hint: '完成度＋', apply: (s) => ((s.neta.polish = clamp(s.neta.polish + 8)), bond(s, 4)) },
+          { reply: '岸辺（笑い）「お客さんが決めるなら、文句ない」', label: '3秒やってみて、客の反応で決める', hint: '表現力＋・相方との関係＋', apply: (s) => (gain(s, 'expr', 3), bond(s, 6)) },
           { reply: '岸辺（爆笑）「……それ、演出として採用」', label: '「ほな、その3秒で客席に手振っとくわ」', hint: '対応力＋', apply: (s) => gain(s, 'adlib', 2) },
         ],
       },
@@ -336,7 +337,7 @@ export const PARTNER_SCRIPTS: Record<string, PartnerScript> = {
           '岸辺（笑い）「……それは、それで困る」',
         ],
         choices: [
-          { reply: '岸辺（照れ）「……うん。後輩のために」', label: '「来週は後輩のためにやろ」', hint: '関係値＋', apply: (s) => bond(s, 8) },
+          { reply: '岸辺（照れ）「……うん。後輩のために」', label: '「来週は後輩のためにやろ」', hint: '相方との関係＋', apply: (s) => bond(s, 8) },
           { reply: '岸辺（怒り）「だめ。……1回だけなら、いい」', label: '「後輩、いじってええ？」', hint: '対応力＋・ファン＋', apply: (s) => (gain(s, 'adlib', 2), (s.fans += 2)) },
         ],
       },
@@ -349,8 +350,8 @@ export const PARTNER_SCRIPTS: Record<string, PartnerScript> = {
           '岸辺（ふつう）「……読んだだけ。返事は、まだ書いてない」',
         ],
         choices: [
-          { reply: '岸辺（考え中）「……書かないのも、返事なのかな」', label: '「返事、書かんでええやん」', hint: '関係値＋', apply: (s) => bond(s, 6) },
-          { reply: '岸辺（笑い）「……一番後ろの席で観て。神様の席」', label: '「主役やったら観に行くで」', hint: '関係値−・やる気＋', apply: (s) => (bond(s, -3), (s.motivation = clamp(s.motivation + 5))) },
+          { reply: '岸辺（考え中）「……書かないのも、返事なのかな」', label: '「返事、書かんでええやん」', hint: '相方との関係＋', apply: (s) => bond(s, 6) },
+          { reply: '岸辺（笑い）「……一番後ろの席で観て。神様の席」', label: '「主役やったら観に行くで」', hint: '相方との関係−・やる気＋', apply: (s) => (bond(s, -3), (s.motivation = clamp(s.motivation + 5))) },
         ],
       },
     ],
@@ -361,11 +362,11 @@ export const PARTNER_SCRIPTS: Record<string, PartnerScript> = {
         'ナレーション：卒業大会「門出」の予選。出番の3つ前。岸辺が客席のいちばん後ろを見ている。',
         '岸辺（驚き）「……主宰が来てる。いちばん後ろ。神様の席」',
         '岸辺（落ち込み）「春の公演の返事、まだしてないの。……今日の舞台を見られたら、もう逃げられない」',
-        `岸辺（考え中）「ねえ。今日だけ、${s.player.style === 'conte' ? 'コント' : '漫才'}の途中で一回、芝居していい？ 台本にないの。わたしの、いちばん得意なやつ」`,
+        `岸辺（考え中）「ねえ。今日だけ、${s.player.style === 'conte' ? 'コント' : '漫才'}の途中で1回、芝居していい？ 台本にないの。わたしの、いちばん得意なやつ」`,
       ],
       choices: [
-        { label: '「やれ。主宰に、ここでの主役を見せたれ」', reply: '岸辺（笑い）「……主役は、ふたりよ」', hint: '関係値＋・やる気＋', apply: (s) => (bond(s, 10), (s.motivation = clamp(s.motivation + 6)), (s.flags.aikata_yama = true)) },
-        { label: '「芝居はなし。ネタで返事しよ」', reply: '岸辺（ふつう）「……それが、いちばん厳しい返事かもね」', hint: 'ネタの完成度＋', apply: (s) => ((s.neta.polish = clamp(s.neta.polish + 6)), bond(s, 4)) },
+        { label: '「やれ。主宰に、ここでの主役を見せたれ」', reply: '岸辺（笑い）「……主役は、ふたりよ」', hint: '相方との関係＋・やる気＋', apply: (s) => (bond(s, 10), (s.motivation = clamp(s.motivation + 6)), (s.flags.aikata_yama = true)) },
+        { label: '「芝居はなし。ネタで返事しよ」', reply: '岸辺（ふつう）「……それが、いちばん厳しい返事かもね」', hint: '完成度＋', apply: (s) => ((s.neta.polish = clamp(s.neta.polish + 6)), bond(s, 4)) },
         { label: '「後ろの席まで、声届けよ」', reply: '岸辺（照れ）「……届かせる。劇団で鍛えた声だから」', hint: '表現力＋', apply: (s) => (gain(s, 'expr', 3), bond(s, 6)) },
       ],
     },
@@ -442,12 +443,12 @@ export const PARTNER_SCRIPTS: Record<string, PartnerScript> = {
           s.player.role === 'boke'
             ? '早瀬（怒り）「ちょっと待ってお前今のボケ0.3秒早いねんそれやったら俺のツッコミ入る隙間ないし客が笑う前に次のボケが来てまうやんか」'
             : '早瀬（怒り）「ちょっと待ってお前今のツッコミ0.3秒遅いねんそれやったら客の笑いが先に来てまうからお前のツッコミが笑いを消すことになるやんか」',
-          `${me}（ふつう）「……今の注意の方が、ネタより長いな」`,
+          `${me}（ふつう）「……今の注意のほうが、ネタより長いな」`,
           '早瀬（爆笑）「それや今のそれ入れよ」',
         ],
         choices: [
-          { reply: '早瀬（笑い）「それや今のでええ客の笑いと重なった」', label: '言われたとおり、間を0.3秒ずらす', hint: 'ネタの完成度＋', apply: (s) => ((s.neta.polish = clamp(s.neta.polish + 8)), bond(s, 4)) },
-          { reply: '早瀬（爆笑）「無理やこれ以上早よしたら日本語ちゃうなる」', label: '「お前の注意を0.3秒早めろ」', hint: 'ワード力＋・関係値＋', apply: (s) => (gain(s, 'word', 2), bond(s, 6)) },
+          { reply: '早瀬（笑い）「それや今のでええ客の笑いと重なった」', label: '言われたとおり、間を0.3秒ずらす', hint: '完成度＋', apply: (s) => ((s.neta.polish = clamp(s.neta.polish + 8)), bond(s, 4)) },
+          { reply: '早瀬（爆笑）「無理やこれ以上早よしたら日本語やなくなる」', label: '「お前の注意を0.3秒早めろ」', hint: 'ワード力＋・相方との関係＋', apply: (s) => (gain(s, 'word', 2), bond(s, 6)) },
           { reply: '早瀬（爆笑）「ほらできるやん最初からそれやれや」', label: '同じ速さで言い返す', hint: 'ワード力＋＋・体調−', apply: (s) => (gain(s, 'word', 4), (s.condition = clamp(s.condition - 6))) },
         ],
       },
@@ -461,8 +462,8 @@ export const PARTNER_SCRIPTS: Record<string, PartnerScript> = {
           'ナレーション：5分後、反対側の壁がドンと鳴った。大家さんの部屋だった。',
         ],
         choices: [
-          { reply: '早瀬（笑い）「小声の方がウケるな今の」', label: '小声で続ける', hint: 'ネタの完成度＋', apply: (s) => ((s.neta.polish = clamp(s.neta.polish + 6)), bond(s, 4)) },
-          { reply: 'ナレーション：大家さんの部屋から、ドン、ドン、と2回鳴った。たぶん、断られた。', label: '「大家さんも入れて3人でやろ」', hint: '対応力＋・関係値＋', apply: (s) => (gain(s, 'adlib', 2), bond(s, 6)) },
+          { reply: '早瀬（笑い）「小声のほうがウケるな今の」', label: '小声で続ける', hint: '完成度＋', apply: (s) => ((s.neta.polish = clamp(s.neta.polish + 6)), bond(s, 4)) },
+          { reply: 'ナレーション：大家さんの部屋から、ドン、ドン、と2回鳴った。たぶん、断られた。', label: '「大家さんも入れて3人でやろ」', hint: '対応力＋・相方との関係＋', apply: (s) => (gain(s, 'adlib', 2), bond(s, 6)) },
         ],
       },
       {
@@ -470,11 +471,11 @@ export const PARTNER_SCRIPTS: Record<string, PartnerScript> = {
         place: 'heya',
         lines: () => [
           'ナレーション：壁の向こうから、早瀬の声が聞こえる。いつもよりずっとゆっくりしゃべっている。',
-          '早瀬（落ち込み）「……うん。……わかった。……4月からは、もう送らんでええ」',
+          '早瀬（落ち込み）「……うん。……分かった。……4月からは、もう送らんでええ」',
           'ナレーション：早瀬がゆっくりしゃべるのを、初めて聞いた。',
         ],
         choices: [
-          { reply: 'ナレーション：少しして、トン、と1回だけ返ってきた。', label: '壁をトントンと叩く', hint: '関係値＋', apply: (s) => bond(s, 8) },
+          { reply: 'ナレーション：少しして、トン、と1回だけ返ってきた。', label: '壁をトントンと叩く', hint: '相方との関係＋', apply: (s) => bond(s, 8) },
           { reply: 'ナレーション：翌朝の早瀬は、いつもより3割増しで早口だった。', label: '聞かなかったことにする', hint: '体調＋', apply: (s) => (s.condition = clamp(s.condition + 5)) },
         ],
       },
@@ -491,8 +492,8 @@ export const PARTNER_SCRIPTS: Record<string, PartnerScript> = {
         '早瀬（笑い）「知ってるせやから最後の一言だけや」',
       ],
       choices: [
-        { label: '「やれ。最後の一言だけ、ゆっくりや」', reply: '早瀬（照れ）「……ありがと。……いや、ありがとう」', hint: '関係値＋・やる気＋', apply: (s) => (bond(s, 10), (s.motivation = clamp(s.motivation + 6)), (s.flags.aikata_yama = true)) },
-        { label: '「いつもの早口で、親を置いていけ」', reply: '早瀬（爆笑）「置いていくわ全員置いていくわ」', hint: 'ネタの完成度＋', apply: (s) => ((s.neta.polish = clamp(s.neta.polish + 6)), bond(s, 4)) },
+        { label: '「やれ。最後の一言だけ、ゆっくりや」', reply: '早瀬（照れ）「……ありがと。……いや、ありがとう」', hint: '相方との関係＋・やる気＋', apply: (s) => (bond(s, 10), (s.motivation = clamp(s.motivation + 6)), (s.flags.aikata_yama = true)) },
+        { label: '「いつもの早口で、親を置いていけ」', reply: '早瀬（爆笑）「置いていくわ全員置いていくわ」', hint: '完成度＋', apply: (s) => ((s.neta.polish = clamp(s.neta.polish + 6)), bond(s, 4)) },
         { label: '早瀬の背中を、壁を叩くみたいにトンと叩く', reply: 'ナレーション：少しして、トン、と1回だけ返ってきた。', hint: 'やる気＋', apply: (s) => ((s.motivation = clamp(s.motivation + 8)), bond(s, 6)) },
       ],
     },
@@ -500,7 +501,7 @@ export const PARTNER_SCRIPTS: Record<string, PartnerScript> = {
       'ナレーション：1分のうち55秒、早瀬はいつもの倍の速さでしゃべった。最後の一言だけ、ゆっくり言った。',
       '早瀬（照れ）「……ありがとう、ございました」',
       uke
-        ? 'ナレーション：それまでとの落差で、会場がその日いちばん沸いた。客席の真ん中で、早瀬の母親がハンカチで顔を覆っていた。'
+        ? 'ナレーション：会場が、その日いちばん沸いた。客席の真ん中で、早瀬の母親がハンカチで顔を覆っていた。'
         : 'ナレーション：客席は静かだった。真ん中の席で、早瀬の母親だけが、ハンカチで顔を覆っていた。',
       `${me}（笑い）「……最後だけ、全部聞き取れたわ」`,
     ],
@@ -564,11 +565,11 @@ export const PARTNER_SCRIPTS: Record<string, PartnerScript> = {
           '佐倉（笑い）「これ、学祭で3年連続ウケたやつ。フリもオチも完璧」',
           `${me}（考え中）「完璧すぎて、どこで笑うか客にバレてへん？」`,
           '佐倉（驚き）「……バレてたら、ウケへんやろ」',
-          `${me}（ふつう）「学祭の客は、ウケに来てるからな」`,
+          `${me}（ふつう）「学祭の客は、笑う気で来てるからな」`,
         ],
         choices: [
-          { reply: '佐倉（驚き）「……ずらした方がウケる。悔しいけど」', label: 'オチを1個ずらす', hint: 'ネタの完成度＋', apply: (s) => ((s.neta.polish = clamp(s.neta.polish + 8)), bond(s, 3)) },
-          { reply: '佐倉（笑い）「学祭の鉄板が、劇場で通じたら最強やろ」', label: '「鉄板のまま、どこまで通じるか試そ」', hint: '関係値＋', apply: (s) => bond(s, 6) },
+          { reply: '佐倉（驚き）「……ずらしたほうがウケる。悔しいけど」', label: 'オチを1個ずらす', hint: '完成度＋', apply: (s) => ((s.neta.polish = clamp(s.neta.polish + 8)), bond(s, 3)) },
+          { reply: '佐倉（笑い）「学祭の鉄板が、劇場で通じたら最強やろ」', label: '「鉄板のまま、どこまで通じるか試そ」', hint: '相方との関係＋', apply: (s) => bond(s, 6) },
         ],
       },
       {
@@ -580,8 +581,8 @@ export const PARTNER_SCRIPTS: Record<string, PartnerScript> = {
           'ナレーション：ゴミ箱のフォルダに、まだ残っているのが見えた。',
         ],
         choices: [
-          { reply: 'ナレーション：佐倉はスマホを伏せて、いつもより大きな声でネタ合わせを始めた。', label: '見なかったことにする', hint: '関係値＋', apply: (s) => bond(s, 4) },
-          { reply: '佐倉（驚き）「……見てたんか。……ほな、空にする。今ここで」', label: '「ゴミ箱も空にしとけよ」', hint: '関係値＋', apply: (s) => (bond(s, 6)) },
+          { reply: 'ナレーション：佐倉はスマホを伏せて、いつもより大きな声でネタ合わせを始めた。', label: '見なかったことにする', hint: '相方との関係＋', apply: (s) => bond(s, 4) },
+          { reply: '佐倉（驚き）「……見てたんか。……ほな、空にする。今ここで」', label: '「ゴミ箱も空にしとけよ」', hint: '相方との関係＋', apply: (s) => (bond(s, 6)) },
         ],
       },
       {
@@ -593,7 +594,7 @@ export const PARTNER_SCRIPTS: Record<string, PartnerScript> = {
           '佐倉（考え中）「断ったん、後悔はしてへん。……してへんけど、写真はよう見てまう」',
         ],
         choices: [
-          { reply: '佐倉（笑い）「……その計算、辻堂さんと一緒やな」', label: '「4年やったら、あと1年もいけるやろ」', hint: '関係値＋', apply: (s) => bond(s, 6) },
+          { reply: '佐倉（笑い）「……その計算、辻堂さんと一緒やな」', label: '「4年やったら、あと1年もいけるやろ」', hint: '相方との関係＋', apply: (s) => bond(s, 6) },
           { reply: 'ナレーション：戻ってくると、佐倉はメロンソーダとコーラを混ぜていた。少しだけ笑っていた。', label: '何も言わずに、ドリンクバーを取りに行く', hint: '体調＋', apply: (s) => (s.condition = clamp(s.condition + 4)) },
         ],
       },
@@ -609,8 +610,8 @@ export const PARTNER_SCRIPTS: Record<string, PartnerScript> = {
         '佐倉（落ち込み）「……分からん。分からんから、入れたいんかもしれん」',
       ],
       choices: [
-        { label: '「入れよう。ただし、オチは1個ずらす」', reply: '佐倉（笑い）「……6月のお前と、同じこと言うてる」', hint: '関係値＋・やる気＋', apply: (s) => (bond(s, 10), (s.motivation = clamp(s.motivation + 6)), (s.flags.aikata_yama = true)) },
-        { label: '「鉄板は、学祭に置いてこ」', reply: '佐倉（照れ）「……せやな。卒業や」', hint: 'ネタの完成度＋', apply: (s) => ((s.neta.polish = clamp(s.neta.polish + 6)), bond(s, 4)) },
+        { label: '「入れよう。ただし、オチは1個ずらす」', reply: '佐倉（笑い）「……6月のお前と、同じこと言うてる」', hint: '相方との関係＋・やる気＋', apply: (s) => (bond(s, 10), (s.motivation = clamp(s.motivation + 6)), (s.flags.aikata_yama = true)) },
+        { label: '「鉄板は、学祭に置いてこ」', reply: '佐倉（照れ）「……せやな。卒業や」', hint: '完成度＋', apply: (s) => ((s.neta.polish = clamp(s.neta.polish + 6)), bond(s, 4)) },
         { label: '「後輩の前で、知らんネタでスベったろ」', reply: '佐倉（爆笑）「最悪の先輩やな。……やろ」', hint: '度胸＋', apply: (s) => (gain(s, 'guts', 3), bond(s, 6)) },
       ],
     },
@@ -672,8 +673,8 @@ export const PARTNER_SCRIPTS: Record<string, PartnerScript> = {
       close: (me) => ['佐倉（照れ）「……言えた。学祭では、いっぺんも飛ばさんかったのにな」', `${me}（笑い）「2か月かかったな。……第一志望、変えんなよ」`],
     },
     closeNew: (me) => ['佐倉（笑い）「……通ったな。学祭より、緊張するわ」', `${me}（笑い）「知らん客の前やからな」`],
-    saved: ['佐倉（照れ）「……学祭では、一回も飛ばしたことなかったのに」', '佐倉（笑い）「でも今日の笑いの方が、学祭よりずっと重かった」'],
-    cold: 'ナレーション：佐倉はサークルの後輩からのLINEに既読もつけずに、黙って帰っていった。',
+    saved: ['佐倉（照れ）「……学祭では、1回も飛ばしたことなかったのに」', '佐倉（笑い）「でも今日の笑いのほうが、学祭よりずっと重かった」'],
+    cold: 'ナレーション：佐倉はサークルの後輩からのメッセージに既読もつけずに、黙って帰っていった。',
     grad: '佐倉（笑い）「なんや、じろじろ見て。芸歴10年目、よろしく」',
   },
 }

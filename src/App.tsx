@@ -201,7 +201,7 @@ function Game() {
             音とクレジット・実況について
           </button>
         </div>
-        <p className="small center">登場する養成所・事務所・劇場・大会・人物はすべて架空です。</p>
+        <p className="small center">養成所・事務所・劇場・大会・人物は、すべて架空です。</p>
       </div>
     )
   }

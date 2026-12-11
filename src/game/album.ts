@@ -38,7 +38,7 @@ export const RIVAL_ENDINGS: { id: string; rival: 'mido' | 'makabe'; name: string
 
 // 取っていない極みは、次の周の目当てになるよう道筋だけ見せる
 export const KIWAMI_HINT: Record<string, string> = {
-  bakushou: '賞レースでも、大舞台でも爆笑をとる',
+  bakushou: '賞レースでも、大舞台でも爆笑を取る',
   kumi: 'ある先輩と仲良くなり、芸も認めてもらう',
   izumi: 'ネタ帳を手放さない同期に学んで、ひたすら書く',
   tatakiage: '梅組から這い上がる',
@@ -138,7 +138,7 @@ export function recordRun(s: GameState): { album: Album; fresh: string[] } {
   a.runs += 1
   a.keys = [e.key, ...a.keys].slice(0, 20)
   // 卒業するたびに、次の経歴で入学できるようになる
-  const opened = !MOCK_ALL_OPEN && CAREERS[a.runs] ? [`新しいキャラクター「${careerLabel(CAREERS[a.runs].id)}」で入学できるようになった`] : []
+  const opened = !MOCK_ALL_OPEN && CAREERS[a.runs] ? [`新しい経歴「${careerLabel(CAREERS[a.runs].id)}」で入学できるようになった`] : []
   const shown = [...(a.runs === 1 ? ['はじめての卒業。この1年を、卒業アルバムに残した'] : fresh), ...opened]
   a.lastKey = e.key
   a.lastFresh = shown

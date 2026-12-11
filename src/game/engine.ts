@@ -285,7 +285,7 @@ function applyNight(s: GameState, a: NightAction, rng: Rng): void {
       s.condition = clamp(s.condition - 10)
       s.money += 2500 // ごちそうになった分、食費が浮く
       // 先輩の飲みに12回ついて行くと、もう誘いを断れなくなる
-      if (count(s, 'nomi') >= 12) addSkill(s, 'kotowarenai', '◆先輩の飲みについて行くのも、これで12回目。誘われると、もう断れない。クセ「断れない」がついた。')
+      if (count(s, 'nomi') >= 12) addSkill(s, 'kotowarenai', '▲先輩の飲みについて行くのも、これで12回目。誘われると、もう断れない。クセ「断れない」がついた。')
       log.push(flavor('nomi', rng, { senior: senior.name }))
       // 飲みを重ねると、その先輩の話が進む（最後の話で特殊能力を受け継げることがある）
       seniorDrama(s, senior.id)
@@ -466,7 +466,7 @@ function lucky(s: GameState, key: string, rng: Rng): void {
   const l = rng.pick(list)
   gain(s, l.stat, l.amount)
   s.weekLog.push(l.line)
-  s.weekLog.push(`${STAT_LABEL[l.stat]}が${l.amount >= 3 ? 'ぐっと' : '少し'}上がった気がする。`)
+  s.weekLog.push(`${STAT_LABEL[l.stat]}が${l.amount >= 3 ? 'ぐっと' : '少し'}上がった。`)
 }
 
 export function runWeek(prev: GameState, day: DayAction, night: NightAction): GameState {
@@ -532,12 +532,12 @@ function applyShowcaseGains(s: GameState, r: StageResult): void {
   const parts: string[] = []
   for (const [k, v] of Object.entries(total) as [StatKey, number][]) {
     const d = gain(s, k, v)
-    if (d > 0) parts.push(`${STAT_LABEL[k]}+${Math.round(d * 10) / 10}`)
+    if (d > 0) parts.push(`${STAT_LABEL[k]}＋${Math.round(d * 10) / 10}`)
   }
   const greats = grades.filter((g) => g === 'great').length
   if (greats && s.partner) {
     s.partner.bond = clamp(s.partner.bond + greats * 2)
-    parts.push(`相方との息+${greats * 2}`)
+    parts.push(`相方との関係＋${greats * 2}`)
   }
   if (parts.length) r.lines.push(`見せ場の手ごたえ：${parts.join('、')}`)
 }
@@ -616,8 +616,8 @@ function applyStageEffects(s: GameState, r: GameState['lastStage'] & {}, rng: Rn
       else if (s.flags.gasshuku_1) r.lines.push('辻堂「……同じもんやな。仕上がりだけは上がっとる」')
       if (r.level >= 2) {
         r.verdict = { head: '強化合宿', text: 'MVP！', good: true }
-        r.lines.push('辻堂は、昨日と同じ席で腕を組んだまま、一回だけ頷いた。')
-        r.lines.push('閉校式で、合宿MVPに名前を呼ばれた。「MVPは必ず売れる」というジンクスがあるらしい。')
+        r.lines.push('辻堂は、昨日と同じ席で腕を組んだまま、1回だけ頷いた。')
+        r.lines.push('合宿の閉会式で、MVPに名前を呼ばれた。「MVPは必ず売れる」というジンクスがあるらしい。')
         s.motivation = clamp(s.motivation + 15)
         s.staffEval = clamp(s.staffEval + 10)
         s.teacherEval = clamp(s.teacherEval + (s.flags.gasshuku_1 ? 2 : 6))
@@ -638,7 +638,7 @@ function applyStageEffects(s: GameState, r: GameState['lastStage'] & {}, rng: Rn
     case 'sankou':
       s.staffEval = clamp(s.staffEval + 2 + r.level * 2)
       s.fans += 2 + r.level * 2
-      r.lines.push(r.level >= 2 ? '終演後、他校の講師に「どこのクラス？」と聞かれた。' : r.level === 1 ? 'ワイシャツ同盟の方が、ひとつ多く笑いを取っていた。' : '他校の生徒が、終わるまでずっとパンフレットを読んでいた。')
+      r.lines.push(r.level >= 2 ? '終演後、他校の講師に「どこのクラス？」と聞かれた。' : r.level === 1 ? 'ワイシャツ同盟のほうが、ひとつ多く笑いを取っていた。' : '他校の生徒が、終わるまでずっとパンフレットを読んでいた。')
       break
     case 'tozai':
       s.staffEval = clamp(s.staffEval + r.level * 4)
@@ -733,38 +733,38 @@ export function finishWeek(prev: GameState): GameState {
 
 function checkSkills(s: GameState): void {
   const c = (k: string) => s.counters[k] ?? 0
-  if (c('tsukamiUke') >= 3) addSkill(s, 'tsukami', '最初の一言でつかむ舞台が、3回続いた。芸風スキル「ツカミ名人」を覚えた。')
-  if (c('neta') >= 8) addSkill(s, 'ryousan', 'ネタ作りの日を重ねて、書くのが速くなった。芸風スキル「量産型」を覚えた。')
-  if (c('level3') >= 2) addSkill(s, 'honban', '大きくウケた舞台が2回あった。本番の空気が怖くなくなった。芸風スキル「本番に強い」を覚えた。')
-  if (c('hassei') >= 4) addSkill(s, 'kamanai', '発声と滑舌の練習を続けて、口が回るようになった。芸風スキル「噛まない」を覚えた。')
-  if (c('hassei') >= 8) addSkill(s, 'koega', '発声練習を何度も重ねて、マイクなしでも後ろまで届くようになった。芸風スキル「声がデカい」を覚えた。')
-  if (s.player.style === 'conte' && s.stats.expr >= 45) addSkill(s, 'hyoui', '表現力が上がって、コントの役に入りきれるようになった。芸風スキル「憑依型」を覚えた。')
-  if (s.player.style === 'manzai' && s.stats.word >= 45) addSkill(s, 'hayakuchi', 'ワード力が上がって、言葉が詰まらずに出てくるようになった。芸風スキル「早口」を覚えた。')
-  if (c('contestPass') >= 1) addSkill(s, 'battle', '賞レースの予選を通った。勝ち方が、少し見えた。芸風スキル「バトル脳」を覚えた。')
-  if (c('nomi') >= 6) addSkill(s, 'kawaigarare', '先輩と何度も飲みに行くうちに、誘われる側になっていた。芸風スキル「かわいがられ」を覚えた。')
-  if (c('orei') >= 4) addSkill(s, 'orei', '翌朝のお礼を欠かさず送っていたら、手が勝手に動くようになった。芸風スキル「お礼が早い」を覚えた。')
-  if (c('dame') >= 4) addSkill(s, 'hagane', 'ダメ出しに慣れてきた。芸風スキル「鋼のメンタル」を覚えた。')
-  if (c('baito') >= 10) addSkill(s, 'kugaku', 'バイトのシフトを10回こなした。働きながら続けるのが、当たり前になった。芸風スキル「苦学生」を覚えた。')
-  if (s.partner && s.partner.bond >= 80) addSkill(s, 'aikata', '相方との関係が、言わなくても通じるところまで来た。芸風スキル「相方思い」を覚えた。')
-  if (c('ume') >= 2) addSkill(s, 'zassou', '梅組の空気にも慣れた。芸風スキル「雑草魂」を覚えた。')
-  if (c('suberi') >= 3 && s.stats.adlib >= 35) addSkill(s, 'suberikaeshi', 'スベった舞台を何度も経験して、スベったあとの一言が出るようになった。芸風スキル「スベり返し」を覚えた。')
+  if (c('tsukamiUke') >= 3) addSkill(s, 'tsukami', '最初の一言でつかむ舞台が、3回続いた。武器「ツカミ名人」を身につけた。')
+  if (c('neta') >= 8) addSkill(s, 'ryousan', 'ネタ作りの日を重ねて、書くのが速くなった。武器「量産型」を身につけた。')
+  if (c('level3') >= 2) addSkill(s, 'honban', '大きくウケた舞台が2回あった。本番の空気が怖くなくなった。武器「本番に強い」を身につけた。')
+  if (c('hassei') >= 4) addSkill(s, 'kamanai', '発声と滑舌の練習を続けて、口が回るようになった。武器「噛まない」を身につけた。')
+  if (c('hassei') >= 8) addSkill(s, 'koega', '発声練習を何度も重ねて、マイクなしでも後ろまで届くようになった。武器「声がデカい」を身につけた。')
+  if (s.player.style === 'conte' && s.stats.expr >= 45) addSkill(s, 'hyoui', '表現力が上がって、コントの役に入りきれるようになった。武器「憑依型」を身につけた。')
+  if (s.player.style === 'manzai' && s.stats.word >= 45) addSkill(s, 'hayakuchi', 'ワード力が上がって、言葉が詰まらずに出てくるようになった。武器「早口」を身につけた。')
+  if (c('contestPass') >= 1) addSkill(s, 'battle', '賞レースの予選を通った。勝ち方が、少し見えた。武器「バトル脳」を身につけた。')
+  if (c('nomi') >= 6) addSkill(s, 'kawaigarare', '先輩と何度も飲みに行くうちに、誘われる側になっていた。武器「かわいがられ」を身につけた。')
+  if (c('orei') >= 4) addSkill(s, 'orei', '翌朝のお礼を欠かさず送っていたら、手が勝手に動くようになった。武器「お礼が早い」を身につけた。')
+  if (c('dame') >= 4) addSkill(s, 'hagane', 'ダメ出しに慣れてきた。武器「鋼のメンタル」を身につけた。')
+  if (c('baito') >= 10) addSkill(s, 'kugaku', 'バイトのシフトを10回こなした。働きながら続けるのが、当たり前になった。武器「苦学生」を身につけた。')
+  if (s.partner && s.partner.bond >= 80) addSkill(s, 'aikata', '相方との関係が、言わなくても通じるところまで来た。武器「相方思い」を身につけた。')
+  if (c('ume') >= 2) addSkill(s, 'zassou', '梅組の空気にも慣れた。武器「雑草魂」を身につけた。')
+  if (c('suberi') >= 3 && s.stats.adlib >= 35) addSkill(s, 'suberikaeshi', 'スベった舞台を何度も経験して、スベったあとの一言が出るようになった。武器「スベり返し」を身につけた。')
   if (has(s, 'gakusei') && c('generalUke') >= 2 && s.stats.adlib >= 40) {
     removeSkill(s, 'gakusei', '一般のお客さんの笑いどころがつかめてきた。')
-    addSkill(s, 'kurouto', '「学生お笑い臭」が化けて、芸風スキル「玄人殺し」になった。')
+    addSkill(s, 'kurouto', '「学生お笑い臭」が化けて、武器「玄人殺し」になった。')
   }
   if (has(s, 'agari') && s.stats.guts >= 50) removeSkill(s, 'agari', '舞台に慣れて「あがり症」が消えた。')
   // 極みは、うまく遊ぶだけでは届かない。それぞれ違う道を最後まで通した人だけが着く
   if (has(s, 'honban') && has(s, 'tsukami') && c('bigLevel3') >= 2 && c('contestPass') >= 1)
-    addSkill(s, 'bakushou', '賞レースの1回戦を抜け、2,000人のホールや大阪の劇場でも爆笑をとった。どこに出ても笑いを持って帰ってこられる。極み「爆笑請負人」に到達した。')
+    addSkill(s, 'bakushou', '賞レースの1回戦を抜け、2,000人のホールでも大阪の劇場でも爆笑を取った。極み「爆笑請負人」に到達した。')
   if (has(s, 'ryousan') && has(s, 'netacho_oni') && c('neta') >= 15)
     addSkill(s, 'izumi', 'ネタ帳が何冊目か、もう数えていない。書けない日がなくなった。極み「ネタの泉」に到達した。')
   if (has(s, 'suberikaeshi') && c('ume') >= 1 && s.classRank === 'matsu' && c('bigLevel3') >= 1)
-    addSkill(s, 'tatakiage', '梅組で何度もスベって、松組まで上がり、大舞台で爆笑をとった。スベった数だけ強くなった。極み「叩き上げ」に到達した。')
+    addSkill(s, 'tatakiage', '梅組でスベり、松組まで上がり、大舞台で爆笑を取った。スベった数だけ強い。極み「叩き上げ」に到達した。')
   if (has(s, 'aikata') && s.partner && s.partner.bond >= 100 && c('awase') >= 8 && c('mvp') >= 1)
-    addSkill(s, 'meikonbi', '数えきれないほどネタを合わせ、合宿でMVPをとった。目を見なくても、相方の次の一言が分かる。極み「名コンビ」に到達した。')
+    addSkill(s, 'meikonbi', '合宿でMVPを取った。目を見なくても、相方の次の一言が分かる。極み「名コンビ」に到達した。')
   const patron = s.seniors.find((x) => x.like >= 75 && x.respect >= 60)
   if (patron && !has(s, 'kumi')) {
-    addSkill(s, 'kumi', `${patron.name}さんとすっかり仲良くなり、芸も認めてもらえた。この人が引き上げてくれる。極み「秘蔵っ子」に到達した。`)
+    addSkill(s, 'kumi', `${patron.name}さんと仲良くなり、芸も認めてもらえた。この人が引き上げてくれる。極み「秘蔵っ子」に到達した。`)
     s.flags[`patron_${patron.id}`] = true
   }
 }

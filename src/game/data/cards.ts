@@ -4,7 +4,7 @@ import type { Card } from '../types'
 export const CARDS: Card[] = [
   // ツカミ
   { id: 't_jikoshoukai', name: '自己紹介でボケる', slot: 'tsukami', power: 6, style: 'both' },
-  { id: 't_mitame', name: '見た目いじり', slot: 'tsukami', power: 8, style: 'manzai', tags: ['body'] },
+  { id: 't_mitame', name: '自分の見た目でボケる', slot: 'tsukami', power: 8, style: 'manzai', tags: ['body'] },
   { id: 't_ippatsu', name: '一発ギャグ', slot: 'tsukami', power: 9, style: 'both', tags: ['body'] },
   { id: 't_jiji', name: '最近のニュースから', slot: 'tsukami', power: 10, style: 'manzai', tags: ['jiji'] },
   { id: 't_settei', name: 'いきなり設定に入る', slot: 'tsukami', power: 10, style: 'conte' },
@@ -14,7 +14,7 @@ export const CARDS: Card[] = [
   { id: 't_kodougu', name: '小道具を出す', slot: 'tsukami', power: 8, style: 'conte', tags: ['body'] },
   { id: 't_kotowaza', name: 'ことわざの言い間違い', slot: 'tsukami', power: 9, style: 'manzai', tags: ['word'] },
   { id: 't_tension', name: 'テンション差で入る', slot: 'tsukami', power: 10, style: 'manzai' },
-  { id: 't_chinmoku', name: '無言の三秒', slot: 'tsukami', power: 11, style: 'conte', tags: ['body'] },
+  { id: 't_chinmoku', name: '無言の3秒', slot: 'tsukami', power: 11, style: 'conte', tags: ['body'] },
   { id: 't_midashi', name: '見出し風の第一声', slot: 'tsukami', power: 12, style: 'manzai', tags: ['jiji', 'word'] },
   { id: 't_ireko', name: '入り方からコント', slot: 'tsukami', power: 13, style: 'conte', tags: ['niche'] },
   { id: 't_tsubushi', name: 'ツカミを相方が潰す', slot: 'tsukami', power: 15, style: 'both', tags: ['niche', 'word'] },

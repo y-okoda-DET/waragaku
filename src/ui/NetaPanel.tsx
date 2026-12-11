@@ -38,7 +38,7 @@ export function NetaPanel({ state, editable, onChange }: { state: GameState; edi
       })}
       <Bar label="完成度" value={state.neta.polish} tone={state.neta.polish < 30 ? 'warn' : 'good'} />
       <p className="small">完成度はネタの仕上がり。ネタ合わせで上がり、高いほど本番で噛みにくく、ウケやすい。</p>
-      {editable && <p className="small">ネタを組み替えると完成度が少し下がる。数字はカードの強さ。</p>}
+      {editable && <p className="small">組み替えると完成度が少し下がる。数字はネタの種の強さ。</p>}
     </div>
   )
 }

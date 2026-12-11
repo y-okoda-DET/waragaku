@@ -15,7 +15,7 @@ const DAY_OPTIONS: { key: DayKey; label: string; hint: string }[] = [
   { key: 'neta', label: 'ネタ作り', hint: '発想力＋／新しいネタの種' },
   { key: 'awase', label: 'ネタ合わせ', hint: '完成度＋' },
   { key: 'jishuren', label: '自主練', hint: '4つから選んで鍛える' },
-  { key: 'tetsudai', label: '先輩ライブの手伝い', hint: '先輩の認め・度胸＋' },
+  { key: 'tetsudai', label: '先輩ライブの手伝い', hint: '先輩に認められる・度胸＋' },
   { key: 'jishulive', label: '自主ライブに出る', hint: '−2,000円／度胸・対応力＋' },
   { key: 'kangeki', label: 'ライブを観に行く', hint: '−1,500円／ワード力＋' },
   { key: 'baito', label: 'バイト', hint: 'お金＋・体調−' },
@@ -118,14 +118,14 @@ export function WeekScreen({ state, onRun, onNeta, intro = false, gains = {} }: 
   const nightOptions = [
     ...state.seniors.map((sr) => ({
       k: `nomi:${sr.id}`,
-      label: state.flags[`met_${sr.id}`] ? `${sr.name}さんと飲む` : '？？？と飲む',
+      label: state.flags[`met_${sr.id}`] ? `${sr.name}さんの飲みへ` : '？？？の飲みへ',
       hint: '仲＋・食費が浮く・体調−',
       tag: '',
     })),
-    { k: 'douki', label: '同期と飲む', hint: '−2,000円／やる気＋', tag: '' },
+    { k: 'douki', label: '同期と集まる', hint: '−2,000円／やる気・仲＋', tag: '' },
     { k: 'netacho', label: 'ネタ帳を書く', hint: '完成度・ワード力＋', tag: '' },
-    { k: 'egosa', label: 'エゴサする', hint: 'やる気が上下する', tag: '' },
-    { k: 'jikka', label: '実家に電話', hint: 'やる気＋', tag: '' },
+    { k: 'egosa', label: 'エゴサする', hint: 'やる気が上下・ファン＋かも', tag: '' },
+    { k: 'jikka', label: '実家に電話', hint: 'やる気＋・たまに仕送り', tag: '' },
     { k: 'sleep', label: '早く寝る', hint: '体調＋', tag: '' },
   ]
   const dayLabel = curDay === 'jishuren' ? `自主練（${JISHUREN.find((j) => j.v === kind)!.label}）` : DAY_OPTIONS.find((o) => o.key === curDay)!.label
@@ -220,7 +220,7 @@ export function WeekScreen({ state, onRun, onNeta, intro = false, gains = {} }: 
       </div>
 
       <div className="row-between">
-        <h2 className="section-title">今週の企画</h2>
+        <h2 className="section-title">今週の予定</h2>
         <div className="steps" aria-label="予定を決める順番">
           <button className={tab === 'day' ? 'on' : 'done'} onClick={() => setTab('day')} disabled={tab === 'day'}>
             ① 昼
@@ -232,7 +232,7 @@ export function WeekScreen({ state, onRun, onNeta, intro = false, gains = {} }: 
 
       {tab === 'day' ? (
         <>
-          {mustWork && <p className="warn-note">来週の家賃と食費（¥{need.toLocaleString()}）が払えない。今週はバイトしかない。</p>}
+          {mustWork && <p className="warn-note">来週の家賃と食費（{need.toLocaleString()}円）が払えない。今週はバイトしかない。</p>}
           {again && !(sub && curDay === 'jishuren') && (
             <button className="again" onClick={runAgain}>
               <b>先週と同じ</b>
@@ -339,7 +339,7 @@ export function WeekScreen({ state, onRun, onNeta, intro = false, gains = {} }: 
       {sheet === 'skills' && (
         <Modal title="特殊能力" onNext={() => setSheet(null)} nextLabel="閉じる">
           {state.skills.length === 0 ? (
-            <p className="small">まだ何もない。人と仲良くなったり、ネタ見せで結果を出すと身につく。</p>
+            <p className="small">まだ何もない。人と仲良くなったり、ネタ見せで結果を出したりすると身につく。</p>
           ) : (
             <>
               <p className="small">タップすると効果が見られる。印は ★極み（めったに身につかない）／●武器／◆受け継いだ能力／▲クセ。</p>

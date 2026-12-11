@@ -172,7 +172,7 @@ describe('ネタ見せの見せ場', () => {
     const miss = doStage(s, ['miss']).lastStage!
     expect(great.score).toBeGreaterThan(miss.score)
     expect(great.showcase).toEqual(['great'])
-    expect(great.summary).toMatch(/笑い \d+回/)
+    expect(great.summary).toMatch(/笑い\d+回/)
     expect(great.tally).toBeDefined()
   })
 

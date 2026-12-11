@@ -103,7 +103,7 @@ export function ResultScreen({ state, onRestart, onAlbum }: { state: GameState; 
           {parts.map((p) => (
             <div key={p.label}>
               <dt>{p.label}</dt>
-              <dd>{p.value > 0 && p.label !== '能力' ? `+${p.value}` : p.value}</dd>
+              <dd>{p.value > 0 && p.label !== '能力' ? `＋${p.value}` : p.value}</dd>
             </div>
           ))}
           <div className="sum">
@@ -166,7 +166,7 @@ export function ResultScreen({ state, onRestart, onAlbum }: { state: GameState; 
       </section>
 
       <section className="card">
-        <h2>芸風と特殊能力</h2>
+        <h2>特殊能力</h2>
         <div className="skills">
           {state.skills.map((id) => (
             <SkillBadge key={id} id={id} />
@@ -208,7 +208,7 @@ export function ResultScreen({ state, onRestart, onAlbum }: { state: GameState; 
           {card ? (
             <img className="share-card" src={card.url} alt={`ワラガク！卒業の結果。総合${ep.rank}、称号「${rv.title}」`} />
           ) : (
-            <div className="share-card loading">画像を作っています…</div>
+            <div className="share-card loading">画像を作っています……</div>
           )}
           {(downloads || canShareFile) && (
             <div className="row">

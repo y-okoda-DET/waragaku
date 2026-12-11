@@ -63,7 +63,7 @@ export const STAGES: Record<StageKind, StageSpec> = {
     audience: 'judge',
     difficulty: 60,
     big: false,
-    intro: ['参加料は1人1,000円。売れっ子でも受付で払う。', 'ネタは2分。審査員は主に作家。結果は今夜、公式サイトに出る。'],
+    intro: ['エントリー料はコンビで2,000円。売れっ子でも受付で払う。', 'ネタは2分。審査員は主に作家。結果は今夜、公式サイトに出る。'],
   },
   gasshuku: {
     kind: 'gasshuku',
@@ -248,18 +248,18 @@ const LEVEL_TEXT = ['スベった', 'まばらな笑い', 'ウケた', '爆笑']
 
 // 講師・作家のダメ出し。一番弱いところを突く【research/02,06】
 function pickComment(state: GameState, b: Breakdown, level: number, rng: Rng): string {
-  if (!netaComplete(state)) return '「ネタになってない。最後まで作ってから来て」'
-  if (level >= 3) return rng.pick(['「……まあ、悪くない」', '「それでええねん。次も持ってきて」', '「今日はこれで終わりでいい」'])
-  if (has(state, 'shiagari') && level >= 1) return '「仕上がってるね」（それ以上は何も言われなかった）'
-  if (state.neta.polish < 30) return rng.pick(['「言わされてる感がある」', '「練習してないやろ。学芸会ではない」'])
+  if (!netaComplete(state)) return '「ネタになってへん。最後まで作ってから来い」'
+  if (level >= 3) return rng.pick(['「……まあ、悪くない」', '「それでええねん。次も持ってきて」', '「今日はこれで終わりでええ」'])
+  if (has(state, 'shiagari') && level >= 1) return '「仕上がっとるな」（それ以上は何も言われなかった）'
+  if (state.neta.polish < 30) return rng.pick(['「言わされとる感があるな」', '「練習してへんやろ。学芸会ちゃうぞ」'])
   // ウケた回に「おもんない」や盗作の決めつけは言わない（順位と講評が食い違わないように）
   if (b.cards < 30)
     return level >= 2
-      ? rng.pick(['「どっかで見たことあるな。……まあ、ウケたらそれがお前らのや」', '「ウケたんは認める。次は、お前らしか言わんことを入れてこい」', '「なんで面白いと思った？ ……客は笑ろてたけどな」'])
-      : rng.pick(['「おもんない」', '「どっかで見たことあるな。お前らやないとあかん理由が、まだない」', '「なんで面白いと思った？」'])
-  if (state.player.style === 'conte' && state.stats.expr < 30) return '「どこで誰が何をやっているのか全くわからない」'
-  if (level === 2) return rng.pick(['「ツカミは良かった。後半もたつく」', '「オチ、もう一個先あるやろ」'])
-  return rng.pick(['「ただの自己満でしょ」', '「お客さん置いてけぼりやな」', '「わけわからん」'])
+      ? rng.pick(['「どっかで見たことあるな。……まあ、ウケたらそれがお前らのや」', '「ウケたんは認める。次は、お前らしか言わんことを入れてこい」', '「なんでおもろいと思った？ ……客は笑ろてたけどな」'])
+      : rng.pick(['「おもんない」', '「どっかで見たことあるな。お前らやないとあかん理由が、まだない」', '「なんでおもろいと思った？」'])
+  if (state.player.style === 'conte' && state.stats.expr < 30) return '「どこで誰が何をしてるんか、全然分からん」'
+  if (level === 2) return rng.pick(['「ツカミはよかった。後半、もたついた」', '「オチ、もう1個先あるやろ」'])
+  return rng.pick(['「ただの自己満やろ」', '「お客さん置いてけぼりやな」', '「わけ分からん」'])
 }
 
 type Grade = 'great' | 'good' | 'miss'
@@ -280,7 +280,7 @@ export function showcaseBonus(showcase: Grade[], kind?: StageKind): number {
 type Accident = 'tobi' | 'kami' | 'dandori'
 const ACCIDENT_TEXT: Record<Accident, string> = {
   tobi: '途中でセリフが飛んだ。相方がなんとかつないだ。',
-  kami: '一番大事なセリフで噛んだ。客席の空気が一瞬止まった。',
+  kami: 'いちばん大事なセリフで噛んだ。客席の空気が一瞬止まった。',
   dandori: '段取りを間違えて、くだりの順番が入れ替わった。',
 }
 
@@ -304,7 +304,7 @@ export function conditionEffect(condition: number): { level: 'ok' | 'low' | 'bad
 
 // 本番前に出す、体調の注意書き。問題なければ null
 export function conditionWarning(state: GameState): string | null {
-  if (state.condition < 30) return '体調が悪い。セリフが飛びやすい（本番で事故が起きやすい）'
+  if (state.condition < 30) return '体調が悪い。本番でセリフが飛びやすい'
   if (state.condition < 45) return '体調がいまいち。本番で噛みやすい'
   return null
 }
@@ -330,15 +330,15 @@ function countTally(state: GameState, level: number, showcase: Grade[], accident
 // パワプロの「◯打数◯安打」にあたる、1行の結果文
 function summarize(state: GameState, spec: StageSpec, t: Tally, rank: number | null, field: number | null): string {
   const who = state.comboName ?? state.player.callName
-  const parts = [`笑い ${t.warai}回`, `スベリ ${t.suberi}回`]
-  if (t.hakushu) parts.push(`拍手笑い ${t.hakushu}回`)
-  if (t.tobashi) parts.push(`ネタ飛ばし ${t.tobashi}回`)
-  const head = rank && field ? `${spec.title}は ${field}組中 ${rank}位。` : `${spec.title}が終わった。`
+  const parts = [`笑い${t.warai}回`, `スベり${t.suberi}回`]
+  if (t.hakushu) parts.push(`拍手笑い${t.hakushu}回`)
+  if (t.tobashi) parts.push(`ネタ飛ばし${t.tobashi}回`)
+  const head = rank && field ? `${spec.title}は${field}組中${rank}位。` : `${spec.title}が終わった。`
   const tail = t.dokudan ? '最後は独壇場だった。' : ''
-  return `${head}${who}は ${parts.join('、')}。${tail}${state.player.gender === 'female' ? '私' : '俺'}は 噛み ${t.kami}回 でした。`
+  return `${head}${who}は${parts.join('、')}。${tail}自分は噛み${t.kami}回。`
 }
 
-const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '±0')
+const signed = (n: number) => (n > 0 ? `＋${n}` : n < 0 ? `−${-n}` : '±0')
 
 // 点数がどう決まったかを、見せ場・ネタと能力・体調・本番のブレに分けて書く
 function explain(state: GameState, kind: StageKind, b: Breakdown, showcase: Grade[], accident: boolean, line: number): { label: string; text: string }[] {
@@ -347,10 +347,10 @@ function explain(state: GameState, kind: StageKind, b: Breakdown, showcase: Grad
   const rows: { label: string; text: string }[] = []
   if (showcase.length) {
     const n = (g: Grade) => showcase.filter((x) => x === g).length
-    const parts = [n('great') && `ドッと${n('great')}`, n('good') && `まずまず${n('good')}`, n('miss') && `スベり${n('miss')}`].filter(Boolean)
+    const parts = [n('great') && `ドッ${n('great')}`, n('good') && `クスッ${n('good')}`, n('miss') && `シーン${n('miss')}`].filter(Boolean)
     rows.push({ label: '見せ場の出来', text: `${parts.join('・')}（${signed(showcaseBonus(showcase, kind))}点）` })
   }
-  const base = [`ネタ${Math.round(b.cards)}`, `能力${Math.round(b.stats)}`, `仕上がり${Math.round(b.polish)}`]
+  const base = [`ネタ${Math.round(b.cards)}`, `能力${Math.round(b.stats)}`, `完成度${Math.round(b.polish)}`]
   if (state.partner) base.push(`相方${Math.round(b.partner)}`)
   rows.push({ label: 'ネタと能力', text: `${base.join('＋')}（${Math.round(b.cards + b.stats + b.polish + b.partner)}点）` })
   const cond =

@@ -116,8 +116,8 @@ export function buildEpilogue(s: GameState): ResultSummary {
   })
 
   if (patron) months.push({ label: '6月', text: `${patron.name}さんの営業にバーターで呼ばれた。移動の車の中でネタを見てもらった。` })
-  else if (friendOnly) months.push({ label: '6月', text: `${friendOnly.name}さんからは飲みには誘われる。でも、ライブには呼ばれない。` })
-  else months.push({ label: '6月', text: '同期と自主ライブを打った。客席は11人。打ち上げの方が盛り上がった。' })
+  else if (friendOnly) months.push({ label: '6月', text: `${friendOnly.name}さんから、飲みには誘われる。でも、ライブには呼ばれない。` })
+  else months.push({ label: '6月', text: '同期と自主ライブを打った。客席は11人。打ち上げのほうが盛り上がった。' })
 
   // 賞レース。芸歴1年目なので、どんなに良くても準々決勝まで（決勝は何年も先の話）
   const contest = (bonus: number) => {
@@ -131,14 +131,14 @@ export function buildEpilogue(s: GameState): ResultSummary {
   const manzai = contest(s.player.style === 'manzai' ? 5 : -8)
   if (pin) {
     months.push({ label: '7月', text: 'コント頂も漫才天下一も、ひとりでは出られない。同期の予選を、客席から観た。' })
-    months.push({ label: '11月', text: `ひとり芸王座：${conte}。${conte === '1回戦敗退' ? '受付で「お一人ですか」と聞かれた。' : '袖で、ひとりで小さくガッツポーズをした。'}` })
+    months.push({ label: '11月', text: `ひとり芸王座：${conte}。${conte === '1回戦敗退' ? '受付で「おひとりですか」と聞かれた。' : '袖で、ひとりで小さくガッツポーズをした。'}` })
   } else {
     // 1年目も、やりたいネタの大会に出る
     if (s.player.style === 'conte') months.push({ label: '7月', text: `コント頂：${conte}。${conte === '1回戦敗退' ? '結果ページに名前はなかった。' : ''}` })
     else
       months.push({
         label: '9月',
-        text: `漫才天下一：${manzai}。${manzai.includes('3回戦') || manzai.includes('準') ? '3回戦の動画を見たお笑いファンに「青田買い」された。' : '1回戦の受付で2,000円を払い、胸に番号シールを貼った。'}`,
+        text: `漫才天下一：${manzai}。${manzai.includes('3回戦') || manzai.includes('準') ? '3回戦の動画を観たお笑いファンに「青田買い」された。' : '1回戦の受付で2,000円を払い、胸に番号シールを貼った。'}`,
       })
   }
 
@@ -152,14 +152,14 @@ export function buildEpilogue(s: GameState): ResultSummary {
         : '深夜番組の「若手ネタ見せ」コーナーに、1回だけ呼ばれた。放送は30秒に切られていた。ギャラは2人で割って、事務所の取り分を引いた。'
       : buzz
         ? 'ライブの切り抜き動画が少しだけバズった。出待ちのファンが2人できた。'
-        : '劇場の出番は月1回、60秒。ギャラは1回数百円で、交通費の方が高い。',
+        : '劇場の出番は月1回、60秒。ギャラは1回数百円で、交通費のほうが高い。',
   })
 
   months.push({
     label: '1月',
     text:
       (tsubomi ? '入れ替え戦を勝ち抜いて、坂上劇場の「つぼみ組」に入った。' : 'のぼりざかライブで、また入れ替え戦の一歩手前で負けた。') +
-      (rivalOf(s) === 'mido' ? '同じ入れ替え戦に、御堂のコンビもいた。' : '真壁のコンビが先につぼみ組に上がった。報告のLINEは「上がった」の4文字だった。'),
+      (rivalOf(s) === 'mido' ? '同じ入れ替え戦に、御堂のコンビもいた。' : '真壁のコンビが先につぼみ組に上がった。報告は「上がった」の4文字だった。'),
   })
   if (s.kodawari) {
     const kept = (s.counters.kodawari_keep ?? 0) >= (s.counters.kodawari_bend ?? 0)
@@ -167,7 +167,7 @@ export function buildEpilogue(s: GameState): ResultSummary {
       label: '2月',
       text: {
         sainou: kept ? 'ネタ帳は、この1年で3冊増えた。全部、自分の字だ。' : '人にもらったネタで、劇場の出番を1回増やした。ウケた。少しだけ、悔しかった。',
-        kane: kept ? 'バイトは週3のまま。舞台のギャラは、まだ交通費で消える。それでも、正社員の話は断った。' : 'バイトのシフトが週5になった。舞台の日より、厨房の日の方が多い。',
+        kane: kept ? 'バイトは週3のまま。舞台のギャラは、まだ交通費で消える。それでも、正社員の話は断った。' : 'バイトのシフトが週5になった。舞台の日より、厨房の日のほうが多い。',
         kyaku: kept ? '劇場の出待ちが、2人になった。2人とも、名前を覚えてくれていた。' : '審査員ウケのネタで、予選をひとつ上がった。客席の後ろの方は、静かだった。',
         nantonaku: kept ? '同期は、また何人か辞めた。理由は今も「なんとなく」のまま。それでも、まだ残っている。' : '辞めた同期の送別会で、自分も辞めると言いかけた。言わなかったが、言いかけたことは覚えている。',
       }[s.kodawari],
@@ -198,14 +198,13 @@ export function buildEpilogue(s: GameState): ResultSummary {
   const shareText = fitForX(
     [
       `【ワラガク！卒業】${s.player.name}${pin ? '（ピン）' : s.comboName ? `（${s.comboName}）` : ''}`,
-      `称号：${review.title}`,
-      `総合${rank}｜${review.gradeLine}`,
-      `同期300人→${s.classmates}人`,
-      `講師の寸評「${review.oneLine}」`,
-      `芸人1年目：${route}`,
+      `同期300人→${s.classmates}人。残った。`,
+      `講師の寸評「${review.oneLine.replace(/。$/, '')}」`,
+      `称号：${review.title}｜総合${rank}`,
+      review.gradeLine,
       '#ワラガク',
     ],
-    `総合${rank}`,
+    review.gradeLine,
   )
 
   return { rank, total, gradText, route, months, shareText, review }
@@ -215,13 +214,13 @@ export function buildEpilogue(s: GameState): ResultSummary {
 const xWeight = (text: string): number => [...text].reduce((n, c) => n + (c.charCodeAt(0) > 0x10ff ? 2 : 1), 0)
 const X_LIMIT = 280
 
-// シェアの文の最後に公開先のURLを足す。Xの上限を超えるときは、能力ごとの評価（画像には載っている）を外して総合だけにし、
+// シェアの文の最後に公開先のURLを足す。Xの上限を超えるときは、能力ごとの評価の行（画像には載っている）を外し、
 // 名前が長くてまだ超えるなら講師の寸評も外す
-function fitForX(lines: string[], shortGrade: string): string {
+function fitForX(lines: string[], gradeLine: string): string {
   const join = (ls: string[]) => [...ls, SITE_URL].join('\n')
   const fits = (ls: string[]) => xWeight(ls.join('\n')) + 1 + 23 <= X_LIMIT
   if (fits(lines)) return join(lines)
-  const short = lines.map((l) => (l.startsWith(`${shortGrade}｜`) ? shortGrade : l))
+  const short = lines.filter((l) => l !== gradeLine)
   if (fits(short)) return join(short)
   return join(short.filter((l) => !l.startsWith('講師の寸評')))
 }

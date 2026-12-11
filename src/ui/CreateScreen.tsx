@@ -75,7 +75,7 @@ export function CreateScreen({ runs, onStart, onBack }: { runs: number; onStart:
       </section>
 
       <section className="card">
-        <h2>2. キャラクター</h2>
+        <h2>2. 経歴と見た目</h2>
         {open.length > 1 && (
           <div className="seg career-pick">
             {CAREERS.map((c) =>

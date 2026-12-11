@@ -1,4 +1,4 @@
-// 芸風スキル。kind で武器・クセ・極みを見分ける
+// 特殊能力。kind で武器・クセ・極みを見分ける
 // gift は発展イベントで人から受け継ぐ特殊能力
 export type SkillKind = 'buki' | 'kuse' | 'kiwami' | 'gift'
 
@@ -11,15 +11,15 @@ export interface SkillDef {
 }
 
 export const SKILLS: SkillDef[] = [
-  { id: 'tsukami', name: 'ツカミ名人', kind: 'buki', desc: 'ツカミのカードが強くなる' },
-  { id: 'kotoba', name: '言葉選び', kind: 'buki', desc: 'ワード系のカードが強くなる' },
+  { id: 'tsukami', name: 'ツカミ名人', kind: 'buki', desc: 'ツカミのネタの種が強くなる' },
+  { id: 'kotoba', name: '言葉選び', kind: 'buki', desc: 'ワード系のネタの種が強くなる' },
   { id: 'ryousan', name: '量産型', kind: 'buki', desc: 'ネタ作りで完成度が上がりやすい' },
   { id: 'honban', name: '本番に強い', kind: 'buki', desc: '本番でブレが上振れしやすい' },
-  { id: 'kamanai', name: '噛まない', kind: 'buki', desc: 'セリフ飛びが起きにくい' },
+  { id: 'kamanai', name: '噛まない', kind: 'buki', desc: '本番の事故（噛み・セリフ飛び）が起きにくい' },
   { id: 'koega', name: '声がデカい', kind: 'buki', desc: '大きい会場でウケが落ちない' },
   { id: 'hyoui', name: '憑依型', kind: 'buki', desc: 'コントの評価が上がる' },
   { id: 'hayakuchi', name: '早口', kind: 'buki', desc: '漫才の評価が上がる' },
-  { id: 'suberikaeshi', name: 'スベり返し', kind: 'buki', desc: 'スベった時に挽回することがある' },
+  { id: 'suberikaeshi', name: 'スベり返し', kind: 'buki', desc: 'スベったときに挽回することがある' },
   { id: 'battle', name: 'バトル脳', kind: 'buki', desc: '大会・バトルで強い' },
   { id: 'kawaigarare', name: 'かわいがられ', kind: 'buki', desc: '先輩との仲が深まりやすい' },
   { id: 'orei', name: 'お礼が早い', kind: 'buki', desc: 'ごちそうのお礼を忘れない' },
@@ -40,7 +40,7 @@ export const SKILLS: SkillDef[] = [
   { id: 'tatakiage', name: '叩き上げ', kind: 'kiwami', desc: '講師や審査員の前で、スベってきた分だけ強い' },
   { id: 'meikonbi', name: '名コンビ', kind: 'kiwami', desc: '相方との掛け合いで、どの舞台でも点が上がる' },
   // 入学時に、たまに最初から持っている
-  { id: 'koukou_sho', name: '高校お笑い賞', kind: 'buki', desc: '高校生の大会で賞をとった。最初から度胸と発想力が高く、先輩にも名前を知られている' },
+  { id: 'koukou_sho', name: '高校お笑い賞', kind: 'buki', desc: '高校生の大会で賞を取った。最初から度胸と発想力が高く、先輩にも名前を知られている' },
   // 発展イベントで受け継ぐ特殊能力（data/bonds の人ごとに1つ）
   { id: 'hitorashi', name: '人たらし', kind: 'gift', desc: '同期や先輩と仲良くなりやすい' },
   { id: 'netacho_oni', name: 'ネタ帳の鬼', kind: 'gift', desc: 'ネタ作りでネタの種を思いつきやすい' },

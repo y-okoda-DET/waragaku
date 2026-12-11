@@ -48,7 +48,7 @@ export function AlbumScreen({ album, onBack }: { album: Album; onBack: () => voi
       </section>
 
       <section className="card">
-        <h2>キャラクター</h2>
+        <h2>経歴</h2>
         <div className="album-faces">
           {CAREERS.map((c) => (
             <Face key={c.id} chara={CAREER_FACE[c.id] ?? 'hero_m'} locked={!openCareers(album.runs).includes(c.id)} />

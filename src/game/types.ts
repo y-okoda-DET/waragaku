@@ -90,7 +90,7 @@ export interface StageResult {
 // 結果文で数えるもの
 export interface Tally {
   warai: number // 笑い
-  suberi: number // スベリ
+  suberi: number // スベり
   kami: number // 噛み
   tobashi: number // ネタ飛ばし
   hakushu: number // 拍手笑い

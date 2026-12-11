@@ -31,7 +31,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { error: E
           <br />
           タイトルに戻って、もう一度「続きから」を試してください。
           <br />
-          同じところで止まるときは、続きのデータを消して最初から始められます（卒業アルバムは残ります）。
+          同じところで止まるときは、セーブを消して最初から始められます（卒業アルバムは残ります）。
         </p>
         <button className="primary big" onClick={() => this.back(false)}>
           タイトルへ

@@ -146,7 +146,7 @@ export function StageResultView({ result }: { result: StageResult }) {
         {result.tally && (
           <div className="tally">
             <span>笑い<b>{result.tally.warai}</b></span>
-            <span>スベリ<b>{result.tally.suberi}</b></span>
+            <span>スベり<b>{result.tally.suberi}</b></span>
             <span>噛み<b>{result.tally.kami}</b></span>
             <span>ネタ飛ばし<b>{result.tally.tobashi}</b></span>
             <span>拍手笑い<b>{result.tally.hakushu}</b></span>
