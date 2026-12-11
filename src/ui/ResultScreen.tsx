@@ -19,6 +19,7 @@ export function ResultScreen({ state, onRestart, onAlbum }: { state: GameState; 
   const fresh = useMemo(() => recordRun(state).fresh, [state])
   const [shown, setShown] = useState(0)
   const [copied, setCopied] = useState(false)
+  const [copyFail, setCopyFail] = useState(false)
   const allShown = shown >= ep.months.length
   useEffect(() => track(`graduate-${state.player.background}-${ep.rank}`), [state.player.background, ep.rank])
   const rv = ep.review
@@ -34,6 +35,7 @@ export function ResultScreen({ state, onRestart, onAlbum }: { state: GameState; 
       setCopied(true)
     } catch {
       setCopied(false)
+      setCopyFail(true)
     }
   }
   const tweetUrl = `https://twitter.com/intent/tweet?text=${encodeURIComponent(ep.shareText)}`
@@ -91,7 +93,8 @@ export function ResultScreen({ state, onRestart, onAlbum }: { state: GameState; 
           <PlayerAvatar player={state.player} size={64} />
           <div>
             <div className="me-name">{state.player.name}</div>
-            {state.comboName && <div className="combo">「{state.comboName}」</div>}
+            {/* ピンのときはコンビ名に本名が入っている。同じ名前を2回並べず、札で示す */}
+            {state.flags.pin || state.comboName === state.player.name ? <div className="combo pin">ピン芸人</div> : state.comboName && <div className="combo">「{state.comboName}」</div>}
           </div>
           <div className={`rank rank-${ep.rank}`}>{ep.rank}</div>
         </div>
@@ -223,7 +226,7 @@ export function ResultScreen({ state, onRestart, onAlbum }: { state: GameState; 
           {saveNote ? <p className="small">{saveNote}</p> : !downloads && !canShareFile && <p className="small">画像は長押し（右クリック）で保存できます</p>}
           <pre className="share">{ep.shareText}</pre>
           <div className="row">
-            <button onClick={copy}>{copied ? 'コピーしました' : 'テキストをコピー'}</button>
+            <button onClick={copy}>{copied ? 'コピーしました' : copyFail ? '上の文を選んでコピー' : 'テキストをコピー'}</button>
             <a className="button" href={tweetUrl} target="_blank" rel="noreferrer" onClick={() => track('share-x')}>
               Xに投稿
             </a>

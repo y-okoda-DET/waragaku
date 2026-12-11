@@ -25,7 +25,8 @@ export function removeSkill(state: GameState, skill: string, log: string): void 
 // action：昼夜の行動、event：決まった行事の選択肢、bond：人間関係の発展イベント、stage：舞台
 // 自分で選んだ行動で伸びるほど、遊び方で差がつく
 // growth：経歴の「伸びしろ」1つぶんの倍率の上乗せ（高校卒業は伸びしろ2）
-export const TUNING = { action: 0.8, event: 1, bond: 1, stage: 1, growth: 0.18 }
+// event 1.12：秘蔵っ子を絞り、大舞台を難しくしたぶん下がった点を、決まった行事の選択肢の伸びで戻してある（どの経歴にも同じだけ効く）
+export const TUNING = { action: 0.8, event: 1.12, bond: 1, stage: 1, growth: 0.18 }
 
 let gainScale = 1
 export function withGainScale<T>(k: number, f: () => T): T {
@@ -77,13 +78,14 @@ export function story(state: GameState, key: string, params?: Record<string, str
 }
 
 // 相方の共通セリフは関西弁で書いてある。標準語で一人称「わたし」の岸辺のときだけ、標準語の言い方に差し替える
-export const kk = (name: string | undefined, kansai: string, std: string): string => (name === '岸辺' ? std : kansai)
-// 早瀬（早口で読点が少ない）の言い方も分けたいときに使う。早瀬の分がなければ関西弁のまま
-export const pv = (name: string | undefined, kansai: string, kishibe: string, hayase?: string): string => (name === '岸辺' ? kishibe : name === '早瀬' && hayase ? hayase : kansai)
+// 早瀬は読点を打たずにしゃべるので、関西弁の文から「、」だけ抜く
+export const kk = (name: string | undefined, kansai: string, std: string): string => (name === '岸辺' ? std : name === '早瀬' ? kansai.replace(/、/g, '') : kansai)
+// 早瀬（早口で読点が少ない）の言い方も分けたいときに使う。早瀬の分がなければ、関西弁の文から「、」を抜く
+export const pv = (name: string | undefined, kansai: string, kishibe: string, hayase?: string): string => (name === '岸辺' ? kishibe : name === '早瀬' ? (hayase ?? kansai.replace(/、/g, '')) : kansai)
 
 // 呼ばれ方に「くん」「ちゃん」などがもう付いているときは、敬称を重ねない（「ヤマちゃんくん」にしない）
 export const honor = (call: string, suffix: string): string => (/(くん|君|ちゃん|さん|様|氏|たん)$/.test(call) ? call : call + suffix)
 
 export function yen(n: number): string {
-  return `${n < 0 ? '-' : ''}${Math.abs(Math.round(n)).toLocaleString('ja-JP')}円`
+  return `${n < 0 ? '−' : ''}${Math.abs(Math.round(n)).toLocaleString('ja-JP')}円`
 }

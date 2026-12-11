@@ -100,7 +100,12 @@ describe('通しプレイ', () => {
     s = runWeek(s, { type: 'rest' }, { type: 'sleep' })
     s = endEvents(drainEvents(s))
     expect(s.skills).not.toContain('kumi')
-    s.seniors[0].respect = 70
+    // 認めが少し高いだけでも届かない（極みは取りづらく）
+    s.seniors[0].respect = 75
+    s = runWeek(s, { type: 'rest' }, { type: 'sleep' })
+    s = endEvents(drainEvents(s))
+    expect(s.skills).not.toContain('kumi')
+    s.seniors[0].respect = 95
     s = runWeek(s, { type: 'rest' }, { type: 'sleep' })
     s = endEvents(drainEvents(s))
     expect(s.skills).toContain('kumi')

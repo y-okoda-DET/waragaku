@@ -105,7 +105,9 @@ function wrap(ctx: CanvasRenderingContext2D, text: string, maxWidth: number, max
 export async function drawShareCard(state: GameState, ep: ResultSummary): Promise<Blob | null> {
   const rv = ep.review
   const name = state.player.name
-  const combo = state.comboName ? `「${state.comboName}」` : ''
+  // ピンのときはコンビ名に本名が入っている。同じ名前を2回並べない
+  const pin = !!state.flags.pin || state.comboName === state.player.name
+  const combo = pin ? 'ピン芸人' : state.comboName ? `「${state.comboName}」` : ''
   const facts = `同期300人 → ${state.classmates}人\u3000卒業大会 ${ep.gradText}`
   await Promise.all(
     [`40px ${MINCHO}`, `40px ${DISPLAY}`, `900 40px ${ROUND}`, `700 40px ${ROUND}`].map((f) =>
@@ -145,19 +147,20 @@ export async function drawShareCard(state: GameState, ep: ResultSummary): Promis
     ctx.save()
     ctx.filter = 'brightness(0.9)'
     // 顔が右端で切れないよう、少し小さくして左へ寄せる（主人公の後ろに半分重ねる）
-    drawChara(partner, 1052, 380)
+    drawChara(partner, 1108, 380)
     ctx.restore()
   }
-  if (hero) drawChara(hero, partner ? 900 : 980, 470)
+  if (hero) drawChara(hero, partner ? 888 : 980, 470)
 
   // 右上：総合評価
+  // 黄色い円の上でも読めるよう、白い札を敷く（B と S は円と同じ系統の色）
+  card(ctx, 980, 44, 160, 208, '#fff', 24)
   ctx.font = `150px ${DISPLAY}`
   ctx.textAlign = 'center'
   boldText(ctx, ep.rank, 1060, 190, RANK_COLOR[ep.rank] ?? '#e6e2d8', 6, 7)
   ctx.font = `900 22px ${ROUND}`
-  card(ctx, 1005, 205, 110, 36, CREAM, 18)
   ctx.fillStyle = INK
-  ctx.fillText('総合評価', 1060, 231)
+  ctx.fillText('総合評価', 1060, 233)
   ctx.textAlign = 'left'
 
   // 左上：ロゴ
@@ -203,12 +206,12 @@ export async function drawShareCard(state: GameState, ep: ResultSummary): Promis
   rv.grades.forEach((g, i) => {
     const x = 60 + i * (tw + 12)
     const [bg, fg] = GRADE_BG[g.grade] ?? ['#e6e2d8', INK]
-    card(ctx, x, 392, tw, 92, bg, 14)
+    card(ctx, x, 388, tw, 100, bg, 14)
     ctx.textAlign = 'center'
     ctx.fillStyle = fg
     ctx.font = `44px ${DISPLAY}`
-    ctx.fillText(g.grade, x + tw / 2, 442)
-    ctx.font = `900 15px ${ROUND}`
+    ctx.fillText(g.grade, x + tw / 2, 436)
+    fitFont(ctx, `${g.label} ${g.value}`, ROUND, '900', 17, tw - 8, 12)
     ctx.fillText(`${g.label} ${g.value}`, x + tw / 2, 472)
     ctx.textAlign = 'left'
   })

@@ -8,23 +8,47 @@ import { se, useHidden } from './sound'
 
 const GRADE_SOUND: Record<ShowcaseGrade, string> = { great: 'ドッ', good: 'クスッ', miss: 'シーン…' }
 
+type Judged = { grade: ShowcaseGrade; label: string }
+
+// 見せ場の途中経過。答えが出た時点でセーブに残し、読み込み直しても答え直せないようにする
+// picks：判定が出た見せ場（順番どおり）。conte：いまのコントの、判定が出た山まで
+export interface ShowcaseProgress {
+  picks: ShowcasePick[]
+  conte?: { beats: Judged[]; said?: string }
+}
+
 // 見せ場を順番に遊ばせ、全部終わったら出来をまとめて返す
-export function ShowcaseScreen({ state, kind, scenes, onDone, nextLabel = '続きは結果で', footer }: { state: GameState; kind: StageKind; scenes: Scene[]; onDone: (grades: ShowcaseGrade[]) => void; nextLabel?: string; footer?: ReactNode }) {
-  const [index, setIndex] = useState(0)
-  const [picks, setPicks] = useState<ShowcasePick[]>([])
+export function ShowcaseScreen({ state, kind, scenes, onDone, nextLabel = '続きは結果で', footer, initial, onProgress }: { state: GameState; kind: StageKind; scenes: Scene[]; onDone: (grades: ShowcaseGrade[]) => void; nextLabel?: string; footer?: ReactNode; initial?: ShowcaseProgress | null; onProgress?: (p: ShowcaseProgress) => void }) {
+  // 開き直したときは、判定の出ている見せ場の続きから始める（最後の見せ場まで判定済みなら、その結果を出す）
+  const [picks, setPicks] = useState<ShowcasePick[]>(() => (initial?.picks ?? []).slice(0, scenes.length))
+  const [index, setIndex] = useState(() => Math.min(picks.length, scenes.length - 1))
+  // 途中まで判定の出ていたコントは、開き直したその見せ場にだけ渡す（次の見せ場には持ち越さない）
+  const [conte0] = useState(() => (initial?.conte && (initial.picks?.length ?? 0) === index ? { at: index, ...initial.conte } : undefined))
   const scene = scenes[index]
   const partner = state.partner?.name ?? '相方'
   const warning = conditionWarning(state)
+  // いまの見せ場の判定（出ていれば、ミニゲームは結果だけを見せる）
+  const settled = picks.length > index ? picks[index] : undefined
 
-  // 何を言ったかも覚えておき、結果文で引用する
-  const finish = (pick: ShowcasePick) => {
+  // 見せ場が替わったら、画面のいちばん上から見せる（本番前の画面のスクロール位置を持ち越さない）
+  useEffect(() => {
+    window.scrollTo(0, 0)
+  }, [index])
+
+  // 判定が出た瞬間に残す（結果を見てから読み込み直しても、やり直しにならない）
+  const commit = (pick: ShowcasePick) => {
+    if (picks.length !== index) return
     const next = [...picks, pick]
-    if (index + 1 < scenes.length) {
-      setPicks(next)
-      setIndex(index + 1)
-    } else {
-      rememberPicks(state, kind, next)
-      onDone(next.map((p) => p.grade))
+    setPicks(next)
+    onProgress?.({ picks: next })
+  }
+  // 何を言ったかも覚えておき、結果文で引用する
+  const advance = () => {
+    if (picks.length <= index) return
+    if (index + 1 < scenes.length) setIndex(index + 1)
+    else {
+      rememberPicks(state, kind, picks)
+      onDone(picks.map((p) => p.grade))
     }
   }
 
@@ -46,11 +70,11 @@ export function ShowcaseScreen({ state, kind, scenes, onDone, nextLabel = '続�
         </p>
       )}
       {scene.kind === 'conte' ? (
-        <ConteGame key={index} state={state} kind={kind} seed={state.turn * 31 + state.stageHistory.length * 7 + index} scene={scene} partner={partner} nextLabel={nextLabel} onDone={finish} />
+        <ConteGame key={index} state={state} kind={kind} seed={state.turn * 31 + state.stageHistory.length * 7 + index} scene={scene} partner={partner} nextLabel={nextLabel} settled={settled} initial={conte0?.at === index ? conte0 : undefined} onPartial={(c) => onProgress?.({ picks, conte: c })} onCommit={commit} onNext={advance} />
       ) : scene.kind === 'word' ? (
-        <WordGame key={index} state={state} kind={kind} seed={state.turn * 31 + state.stageHistory.length * 7 + index} scene={scene} partner={partner} nextLabel={nextLabel} onDone={finish} />
+        <WordGame key={index} state={state} kind={kind} seed={state.turn * 31 + state.stageHistory.length * 7 + index} scene={scene} partner={partner} nextLabel={nextLabel} settled={settled} onCommit={commit} onNext={advance} />
       ) : (
-        <TsukkomiGame key={index} state={state} kind={kind} scene={scene} partner={partner} nextLabel={nextLabel} onDone={finish} />
+        <TsukkomiGame key={index} state={state} kind={kind} scene={scene} partner={partner} nextLabel={nextLabel} settled={settled} onCommit={commit} onNext={advance} />
       )}
       {footer}
     </div>
@@ -138,12 +162,18 @@ function Outcome({ grade, label, nextLabel, onNext }: { grade: ShowcaseGrade; la
 
 const WORD_SECONDS = 8
 
-function WordGame({ state, kind, seed, scene, partner, nextLabel, onDone }: { state: GameState; kind: StageKind; seed: number; scene: WordScene; partner: string; nextLabel: string; onDone: (p: ShowcasePick) => void }) {
-  const [picked, setPicked] = useState<number | null>(null)
-  const [timedOut, setTimedOut] = useState(false)
-  const [left, setLeft] = useState(WORD_SECONDS)
-  const hint = wordHint(state)
+type GameProps = { settled?: ShowcasePick; onCommit: (p: ShowcasePick) => void; onNext: () => void }
+
+function WordGame({ state, kind, seed, scene, partner, nextLabel, settled, onCommit, onNext }: { state: GameState; kind: StageKind; seed: number; scene: WordScene; partner: string; nextLabel: string } & GameProps) {
   const [options] = useState(() => shuffledOptions(scene, seed))
+  // 判定済みで開き直したときは、選んだ返し（時間切れなら無し）から結果を出す
+  const [picked, setPicked] = useState<number | null>(() => {
+    const i = settled?.said ? options.findIndex((o) => o.text === settled.said) : -1
+    return i >= 0 ? i : null
+  })
+  const [timedOut, setTimedOut] = useState(() => !!settled && picked === null)
+  const [left, setLeft] = useState(WORD_SECONDS)
+  const hint = wordHint(state, kind)
   const grades = options.map((o) => gradeWord(state, kind, o.flavor))
   const taste = AUDIENCE_TASTE[STAGES[kind].audience]
 
@@ -153,11 +183,19 @@ function WordGame({ state, kind, seed, scene, partner, nextLabel, onDone }: { st
     if (picked !== null || timedOut || hidden) return
     if (left <= 0) {
       setTimedOut(true)
+      onCommit({ grade: 'miss' })
       return
     }
     const t = setTimeout(() => setLeft((v) => v - 1), 1000)
     return () => clearTimeout(t)
+    // onCommit は毎回作り直される。残り時間が変わったときだけ動けばよい
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [left, picked, timedOut, hidden])
+  const choose = (i: number) => {
+    if (picked !== null || timedOut) return
+    setPicked(i)
+    onCommit({ grade: grades[i], said: options[i].text })
+  }
 
   const done = picked !== null || timedOut
   const opt = picked !== null ? options[picked] : null
@@ -194,10 +232,10 @@ function WordGame({ state, kind, seed, scene, partner, nextLabel, onDone }: { st
               <small>（{leanNote(state, kind)}）</small>
             </span>
           </div>
-          <p className="sc-help">{scene.conte ? `${scene.conte.me}になりきって、ボケで返す。いちばんウケるのはどれ？` : 'ボケで返す。今日の客にいちばんウケるのはどれ？'}</p>
+          <p className="sc-help opt-help">{scene.conte ? `${scene.conte.me}になりきって、ボケで返す。いちばんウケるのはどれ？` : 'ボケで返す。今日の客にいちばんウケるのはどれ？'}</p>
           <div className="options">
             {options.map((o, i) => (
-              <button key={i} className={`option sc-opt ${hint && grades[i] === 'great' ? 'hint' : ''}`} onClick={() => setPicked(i)}>
+              <button key={i} className={`option sc-opt ${hint && grades[i] === 'great' ? 'hint' : ''}`} onClick={() => choose(i)}>
                 <span>{o.text}</span>
                 {hint && grades[i] === 'great' && <span className="small">ピンときた</span>}
               </button>
@@ -205,7 +243,7 @@ function WordGame({ state, kind, seed, scene, partner, nextLabel, onDone }: { st
           </div>
         </>
       ) : (
-        <Outcome nextLabel={nextLabel} grade={grade} label={grade === 'great' ? '会心のボケ' : grade === 'good' ? (opt?.flavor === playerLean(state) ? '客には少し遠かった' : '自分らしさは薄かった') : timedOut ? '時間切れ' : '外した'} onNext={() => onDone({ grade, said: opt?.text })} />
+        <Outcome nextLabel={nextLabel} grade={grade} label={grade === 'great' ? '会心のボケ' : grade === 'good' ? (opt?.flavor === playerLean(state) ? '客には少し遠かった' : '自分らしさは薄かった') : timedOut ? '時間切れ' : '外した'} onNext={onNext} />
       )}
     </>
   )
@@ -213,10 +251,14 @@ function WordGame({ state, kind, seed, scene, partner, nextLabel, onDone }: { st
 
 const TYPE_MS = 45
 
-function TsukkomiGame({ state, kind, scene, partner, nextLabel, onDone }: { state: GameState; kind: StageKind; scene: TsukkomiScene; partner: string; nextLabel: string; onDone: (p: ShowcasePick) => void }) {
-  const [shown, setShown] = useState(0)
+function TsukkomiGame({ state, kind, scene, partner, nextLabel, settled, onCommit, onNext }: { state: GameState; kind: StageKind; scene: TsukkomiScene; partner: string; nextLabel: string } & GameProps) {
+  const [shown, setShown] = useState(() => (settled ? scene.boke.length : 0))
   const [ma, setMa] = useState(0)
-  const [result, setResult] = useState<{ grade: ShowcaseGrade; label: string } | null>(null)
+  const [result, setResult] = useState<Judged | null>(() => (settled ? { grade: settled.grade, label: settled.label ?? '' } : null))
+  const judge = (r: Judged) => {
+    setResult(r)
+    onCommit(r)
+  }
   // 針が進んだ時間（ミリ秒）。画面が隠れていた間や描画が止まっていた間は数えない
   const elapsed = useRef(0)
   const zones = tsukkomiZones(state, scene, kind)
@@ -244,17 +286,19 @@ function TsukkomiGame({ state, kind, scene, partner, nextLabel, onDone }: { stat
       // 緊張で針が小刻みに揺れる
       const v = Math.max(0, Math.min(1, t + Math.sin(t * 40) * shake))
       setMa(v)
-      if (t >= 1) setResult(gradeTsukkomi(state, scene, kind, null))
+      if (t >= 1) judge(gradeTsukkomi(state, scene, kind, null))
       else raf = requestAnimationFrame(tick)
     }
     raf = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(raf)
+    // judge は毎回作り直される。針は、言い終わってから判定が出るまで動けばよい
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [typing, result, state, scene, kind, duration, shake])
 
   const tap = () => {
     if (result) return
     // 言い終わる前のツッコミは、かなりの食い気味
-    setResult(gradeTsukkomi(state, scene, kind, typing ? 0 : ma))
+    judge(gradeTsukkomi(state, scene, kind, typing ? 0 : ma))
   }
 
   return (
@@ -284,7 +328,7 @@ function TsukkomiGame({ state, kind, scene, partner, nextLabel, onDone }: { stat
           </button>
         </>
       ) : (
-        <Outcome nextLabel={nextLabel} grade={result.grade} label={result.label} onNext={() => onDone(result)} />
+        <Outcome nextLabel={nextLabel} grade={result.grade} label={result.label} onNext={onNext} />
       )}
     </>
   )
@@ -297,18 +341,49 @@ const ROLE_TAIL_MS = 1000
 const ROLE_GRACE_MS = 600
 
 // コントの見せ場。入り（3択）→ 役（ゲージを帯に保つ）→ オチ（暗転のきっかけ）の順に遊ぶ
-function ConteGame({ state, kind, seed, scene, partner, nextLabel, onDone }: { state: GameState; kind: StageKind; seed: number; scene: ConteScene; partner: string; nextLabel: string; onDone: (p: ShowcasePick) => void }) {
-  const [beat, setBeat] = useState(0)
-  const [beats, setBeats] = useState<{ grade: ShowcaseGrade; label: string }[]>([])
-  const [said, setSaid] = useState<string | undefined>()
+function ConteGame({ state, kind, seed, scene, partner, nextLabel, settled: done, initial, onPartial, onCommit, onNext }: { state: GameState; kind: StageKind; seed: number; scene: ConteScene; partner: string; nextLabel: string; initial?: { beats: Judged[]; said?: string }; onPartial: (c: { beats: Judged[]; said?: string }) => void } & GameProps) {
+  // 開き直したとき：3つとも判定済みなら結果から、途中なら判定の出ている山の次から始める
+  const [beats, setBeats] = useState<Judged[]>(() => {
+    if (done?.beats?.length === 3) {
+      const labels = (done.label ?? '').split('／')
+      return done.beats.map((grade, i) => ({ grade, label: labels[i] ?? '' }))
+    }
+    return (initial?.beats ?? []).slice(0, 2)
+  })
+  const [beat, setBeat] = useState(() => beats.length)
+  const [said, setSaid] = useState<string | undefined>(() => done?.said ?? initial?.said)
   const settled = beats.length > beat
+  // 山が替わったら、画面のいちばん上から見せる
+  useEffect(() => {
+    window.scrollTo(0, 0)
+  }, [beat])
   // 押した時点の山の次へ（同時に2回押されても、山を1つ飛ばさない）
   const next = () => setBeat(beat + 1)
+  // 判定が出た山は、その場でセーブに残す。3つそろったら、見せ場1つぶんの出来として確定する
+  const saidRef = useRef(said)
+  const out = useRef({ onPartial, onCommit })
+  useEffect(() => {
+    out.current = { onPartial, onCommit }
+  })
   // 子の山はこのコールバックを effect の依存に持つので、山が変わるまで同じ関数を渡す
-  const record = useCallback((r: { grade: ShowcaseGrade; label: string }) => setBeats((bs) => (bs.length > beat ? bs : [...bs, r])), [beat])
+  const record = useCallback(
+    (r: Judged) =>
+      setBeats((bs) => {
+        if (bs.length > beat) return bs
+        const all = [...bs, r]
+        // 状態の更新の外で知らせる（描画中に親の状態を変えない）
+        queueMicrotask(() => {
+          if (all.length < 3) out.current.onPartial({ beats: all, said: saidRef.current })
+          else out.current.onCommit({ grade: gradeConte(all.map((b) => b.grade)), said: saidRef.current, label: all.map((b) => b.label).join('／'), beats: all.map((b) => b.grade) })
+        })
+        return all
+      }),
+    [beat],
+  )
   const pickOpen = useCallback(
     (r: { grade: ShowcaseGrade; label: string }, text?: string) => {
       setSaid(text)
+      saidRef.current = text
       record(r)
     },
     [record],
@@ -329,7 +404,7 @@ function ConteGame({ state, kind, seed, scene, partner, nextLabel, onDone }: { s
             </span>
           ))}
         </div>
-        <Outcome nextLabel={nextLabel} grade={grade} label={grade === 'great' ? 'コントの世界に連れていった' : grade === 'good' ? 'あと一歩' : '世界に入れなかった'} onNext={() => onDone({ grade, said, label: beats.map((b) => b.label).join('／'), beats: beats.map((b) => b.grade) })} />
+        <Outcome nextLabel={nextLabel} grade={grade} label={grade === 'great' ? 'コントの世界に連れていった' : grade === 'good' ? 'あと一歩' : '世界に入れなかった'} onNext={onNext} />
       </>
     )
   }
@@ -371,7 +446,7 @@ function ConteOpen({ state, kind, seed, scene, result, onPick }: { state: GameSt
   const [left, setLeft] = useState(WORD_SECONDS)
   const [picked, setPicked] = useState<number | null>(null)
   const taste = AUDIENCE_TASTE[STAGES[kind].audience]
-  const hint = wordHint(state)
+  const hint = wordHint(state, kind)
   const grades = options.map((o) => gradeWord(state, kind, o.flavor))
 
   const hidden = useHidden()
@@ -416,7 +491,7 @@ function ConteOpen({ state, kind, seed, scene, result, onPick }: { state: GameSt
               <small>（{leanNote(state, kind)}）</small>
             </span>
           </div>
-          <p className="sc-help">最初の一言・一動作で、どこで誰なのかを見せる。説明セリフは客が冷める。</p>
+          <p className="sc-help opt-help">最初の一言・一動作で、どこで誰なのかを見せる。説明セリフは客が冷める。</p>
           <div className="options">
             {options.map((o, i) => (
               <button key={i} className={`option sc-opt ${hint && grades[i] === 'great' ? 'hint' : ''}`} onClick={() => pick(i)}>

@@ -273,12 +273,12 @@ export const AUDIENCE_TASTE: Record<Audience, { lean: Lean; label: string }> = {
 }
 
 // 客に合わせたボケ（自分の芸風ではないほう）でドッを出すのに要る対応力。舞台が大きいほど高い
-// 授業・寄席・合宿35、賞レース・三校45、東西・門出予選55、門出決勝60
+// 授業・寄席・合宿30、賞レース・三校40、東西・門出予選48、門出決勝52（ふつうに遊んだ年の対応力で、山場に届くくらい）
 export function adlibLine(kind: StageKind): number {
-  if (kind === 'grad_final') return 60
-  if (STAGES[kind].big) return 55
-  if (STAGES[kind].audience === 'judge' || kind === 'sankou') return 45
-  return 35
+  if (kind === 'grad_final') return 52
+  if (STAGES[kind].big) return 48
+  if (STAGES[kind].audience === 'judge' || kind === 'sankou') return 40
+  return 30
 }
 
 // 芸風と客層の両方に合えばドッ、片方ならクスッ、平凡なら必ずシーン。
@@ -353,9 +353,15 @@ export function needleShake(state: GameState, kind: StageKind): number {
   return stagePressure(kind) * Math.max(0, 80 - state.stats.guts) * 0.00036
 }
 
-// 発想力が高いと、一番いいボケが「ピンとくる」
-export function wordHint(state: GameState): boolean {
-  return state.stats.idea >= 45
+// 発想力が高いと、一番いいボケが「ピンとくる」。舞台が大きいほど、要る発想力は上がる
+// （年の後半の3択が「光った札を押すだけ」にならないように）授業・寄席・合宿45、賞レース・三校55、東西・門出70
+export function hintLine(kind: StageKind): number {
+  if (STAGES[kind].big) return 70
+  if (STAGES[kind].audience === 'judge' || kind === 'sankou') return 55
+  return 45
+}
+export function wordHint(state: GameState, kind: StageKind): boolean {
+  return state.stats.idea >= hintLine(kind)
 }
 
 export function gradeTsukkomi(state: GameState, scene: TsukkomiScene, kind: StageKind, at: number | null): { grade: ShowcaseGrade; label: string } {
@@ -463,7 +469,8 @@ function conteLine(scene: ConteScene, grade: ShowcaseGrade, pick: ShowcasePick |
   if (grade === 'great') return `${head}入りで${scene.conte.place}の空気を作り、「${scene.uke}」まで役を崩さず、オチで暗転がバチッと決まった。`
   const beats = pick?.beats
   const worst = beats ? beats.indexOf(beats.includes('miss') ? 'miss' : 'good') : -1
-  const why = worst >= 0 ? BEAT_MISS[worst] : ''
+  // 入りがクスッ（伝わったが、引きは弱い）のときは「伝わらず」と書かない
+  const why = worst === 0 && beats && beats[0] === 'good' ? '設定は伝わった。けど、前のめりにさせる一手がなかった。' : worst >= 0 ? BEAT_MISS[worst] : ''
   if (grade === 'good') return `${head}クスッとは来た。${why || 'ただ、コントの世界に客を連れていき切れなかった。'}`
   return `${head}${why || 'コントの世界に、客がついてこなかった。'}${cold}`
 }

@@ -13,4 +13,6 @@ const html = path.join(out, 'waragaku.html')
 const s = fs.readFileSync(html, 'utf8').replace(/""\+new URL\("([\w-]+\.mp3)",import\.meta\.url\)\.href/g, '"$1"')
 fs.writeFileSync(html, s)
 for (const f of fs.readdirSync('dist/assets')) if (f.endsWith('.mp3')) fs.copyFileSync(path.join('dist/assets', f), path.join(out, f))
+// 書体のライセンス文（クレジット画面の「./licenses/…」のリンク先）も一緒に置く
+if (fs.existsSync('dist/licenses')) fs.cpSync('dist/licenses', path.join(out, 'licenses'), { recursive: true })
 console.log(fs.readdirSync(out).join('\n'))

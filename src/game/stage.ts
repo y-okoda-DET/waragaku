@@ -17,16 +17,16 @@ export interface StageSpec {
 }
 
 // 卒業大会の予選の順位は、点数から決める（engine.ts）。center 点で真ん中の順位、scale が小さいほど点の差が順位に効く
-export const GRAD_PRELIM_RANK = { center: 100, scale: 9, finalists: 8 }
+export const GRAD_PRELIM_RANK = { center: 105, scale: 9, finalists: 8 }
 // 決勝に残れる点の目安（組数で少し変わる）。結果画面の内訳に出す
 export function gradFinalLine(groups: number): number {
   // 順位は round((1 − p) × 組数) ＋ 0〜2。8位に入るには (1 − p) × 組数 がおよそ7以下
   const p = 1 - (GRAD_PRELIM_RANK.finalists - 1) / Math.max(GRAD_PRELIM_RANK.finalists + 1, groups)
   return Math.round(GRAD_PRELIM_RANK.center + GRAD_PRELIM_RANK.scale * Math.log(p / (1 - p)))
 }
-// 予選の「爆笑」の線（難しさ＋26点）を、決勝に残れる点（同期104〜110人＝52〜55組で約116〜117点）にそろえる。
+// 予選の「爆笑」の線（難しさ＋26点＝121点）を、決勝に残れる点（同期102〜110人＝51〜55組で約121〜122点）にそろえる。
 // 「爆笑」と出たのに順位が下、という食い違いを起こさないため
-const GRAD_PRELIM_DIFFICULTY = 90
+const GRAD_PRELIM_DIFFICULTY = 95
 
 export const STAGES: Record<StageKind, StageSpec> = {
   netamise: {
@@ -52,7 +52,8 @@ export const STAGES: Record<StageKind, StageSpec> = {
     title: 'コント頂 1回戦',
     venue: '貸しホール',
     audience: 'judge',
-    difficulty: 58,
+    // 入学時の所持金を増やしたぶん夏までの伸びが良くなったので、1回戦の線も上げてある（大半は1回戦で落ちる、を保つ）
+    difficulty: 62,
     big: false,
     intro: ['受付でエントリー料を払い、胸に番号シールを貼る。', '控室は廊下。前の組の声が聞こえる中で、小声のネタ合わせ。'],
   },
@@ -61,7 +62,7 @@ export const STAGES: Record<StageKind, StageSpec> = {
     title: '漫才天下一 1回戦',
     venue: '貸しホール',
     audience: 'judge',
-    difficulty: 60,
+    difficulty: 64,
     big: false,
     intro: ['エントリー料はコンビで2,000円。売れっ子でも受付で払う。', 'ネタは2分。審査員は主に作家。結果は今夜、公式サイトに出る。'],
   },
@@ -79,7 +80,8 @@ export const STAGES: Record<StageKind, StageSpec> = {
     title: '三校対抗戦',
     venue: 'ライブハウス（三校合同）',
     audience: 'general',
-    difficulty: 60,
+    // 選抜の舞台は、月イチのネタ見せ（年末で難しさ70前後）より軽くしない
+    difficulty: 70,
     big: false,
     intro: ['ネクスト笑劇スクール、東都演芸塾との対抗戦。各校から選ばれた数組だけが出る。', '客席の3分の1は、他校の生徒だ。'],
   },
@@ -88,7 +90,7 @@ export const STAGES: Record<StageKind, StageSpec> = {
     title: '東西寄席合戦',
     venue: '大阪の劇場（アウェイ）',
     audience: 'general',
-    difficulty: 80,
+    difficulty: 88,
     big: true,
     intro: ['選抜された数組だけが出られる、東西の養成所の対抗戦。', 'アウェイの客席は、こっちの名前を誰も知らない。'],
   },
@@ -249,7 +251,7 @@ const LEVEL_TEXT = ['スベった', 'まばらな笑い', 'ウケた', '爆笑']
 // 講師・作家のダメ出し。一番弱いところを突く【research/02,06】
 function pickComment(state: GameState, b: Breakdown, level: number, rng: Rng): string {
   if (!netaComplete(state)) return '「ネタになってへん。最後まで作ってから来い」'
-  if (level >= 3) return rng.pick(['「……まあ、悪くない」', '「それでええねん。次も持ってきて」', '「今日はこれで終わりでええ」'])
+  if (level >= 3) return rng.pick(['「……まあ、悪くない」', '「それでええねん。次も持ってこい」', '「今日はこれで終わりでええ」'])
   if (has(state, 'shiagari') && level >= 1) return '「仕上がっとるな」（それ以上は何も言われなかった）'
   if (state.neta.polish < 30) return rng.pick(['「言わされとる感があるな」', '「練習してへんやろ。学芸会ちゃうぞ」'])
   // ウケた回に「おもんない」や盗作の決めつけは言わない（順位と講評が食い違わないように）

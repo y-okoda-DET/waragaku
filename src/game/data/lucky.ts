@@ -64,7 +64,7 @@ export const LUCKY: Record<string, Lucky[]> = {
   ],
   jikka: [
     { line: '母に今のネタを電話で聞かせたら、意外なところで笑った。', stat: 'word', amount: 2 },
-    { line: '父が電話口で「お前は小さい頃から目立ちたがりやった」と言った。少し勇気が出た。', stat: 'guts', amount: 2 },
+    { line: '父が電話口で「お前は小さいころから目立ちたがりやった」と言った。少し勇気が出た。', stat: 'guts', amount: 2 },
   ],
   sleep: [
     { line: 'ぐっすり眠れた。朝、体が軽い。', stat: 'stamina', amount: 2 },

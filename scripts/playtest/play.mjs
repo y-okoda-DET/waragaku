@@ -134,11 +134,16 @@ await page.evaluate((O) => {
     if (sc.classList.contains('week')) {
       if (!st) return
       const tab = q('.steps .on')?.textContent ?? ''
-      if (tab.includes('昼')) {
+      // 「バイトしかない」週は夜のタブから開く。週の見出しは、その週を最初に見たときに1回だけ書く
+      const newWeek = window.__weekTurn !== st.turn
+      if (newWeek) {
+        window.__weekTurn = st.turn
         weekN++
         await window.__log(`\n===== ${q('.week-head .date')?.textContent} ｜ ${q('.week-sub')?.textContent} ｜ ${q('.money')?.textContent} ｜ 体調${Math.round(st.condition)} やる気${Math.round(st.motivation)} ｜ ${qa('.stat').map((e) => e.textContent).join(' ')} ｜ ネタ${Math.round(st.neta.polish)} ｜ 相方${st.partner ? st.partner.name + st.partner.bond : 'なし'} =====`)
         if (weekN <= 3 || weekN % 6 === 0) await shotOnce('week' + weekN, 'week_' + q('.week-head .date')?.textContent)
         if (weekN === 2) { for (const b of qa('.stat-row button')) { click(b); await sleep(150); await window.__shot('sheet_' + b.textContent); click(q('.modal .primary')); await sleep(80) } }
+      }
+      if (tab.includes('昼')) {
         const t = st.turn
         let want
         const cyc = { balanced: ['ネタ作り', 'ネタ合わせ', '自主練', '自主ライブに出る', 'ネタ合わせ', '先輩ライブの手伝い', 'ネタ作り', 'ライブを観に行く'], lazy: ['休む', 'バイト', 'ネタ作り', 'バイト', 'ライブを観に行く', '休む', 'ネタ合わせ', 'バイト'], social: ['先輩ライブの手伝い', 'ネタ合わせ', '自主ライブに出る', 'ネタ作り', '先輩ライブの手伝い', 'ネタ合わせ', '自主練', '自主ライブに出る'] }[O.plan]
@@ -147,7 +152,7 @@ await page.evaluate((O) => {
         else if (st.money < 21000) want = 'バイト'
         const tiles = qa('.tiles .tile')
         let tile = tiles.find((x) => q('.tile-name', x)?.textContent === want && !x.disabled) ?? tiles.find((x) => !x.disabled)
-        if (!tile.classList.contains('on') || want === '自主練') { click(tile); await sleep(40) }
+        if (tile && (!tile.classList.contains('on') || want === '自主練')) { click(tile); await sleep(40) }
         if (weekN === 3) await window.__shot('week_day_selected')
         click(q('.sticky')); await sleep(40)
         return

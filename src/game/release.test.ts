@@ -100,7 +100,7 @@ describe('Q-01・Q-03 セーブと再開', () => {
     expect(s.phase).toBe('event')
     save(s, { popup: { title: 'ネタ作り／早く寝る', lines: s.weekLog, dayLines: s.dayLines }, stageShown: false })
     expect(load()).toEqual(s) // 画面の印は、状態には混ざらない
-    expect(loadView()).toEqual({ popup: { title: 'ネタ作り／早く寝る', lines: s.weekLog, dayLines: s.dayLines }, stageShown: false })
+    expect(loadView()).toEqual({ popup: { title: 'ネタ作り／早く寝る', lines: s.weekLog, dayLines: s.dayLines }, stageShown: false, showcase: null })
 
     // 舞台の結果のあとに出来事が続く場合も、結果の画面から
     let t = fresh()
@@ -109,10 +109,10 @@ describe('Q-01・Q-03 セーブと再開', () => {
     t = doStage(t, ['good'])
     expect(t.pending).toHaveLength(1)
     save(t, { popup: null, stageShown: true })
-    expect(loadView()).toEqual({ popup: null, stageShown: true })
+    expect(loadView()).toEqual({ popup: null, stageShown: true, showcase: null })
     // 結果を閉じたあとは、印なし（次の出来事から）
     save(t, { popup: null, stageShown: false })
-    expect(loadView()).toEqual({ popup: null, stageShown: false })
+    expect(loadView()).toEqual({ popup: null, stageShown: false, showcase: null })
     // 週のできごとを読み終えて出来事に進んだあとは、週のできごとを出し直さない
     const u = runWeek(fresh(), { type: 'neta' }, { type: 'sleep' })
     u.pending = [{ type: 'story', key: 'taichou' }]
@@ -162,7 +162,7 @@ describe('Q-01・Q-03 セーブと再開', () => {
     expect(r.state.lastStage).toBeNull()
     expect(r.state.weekLog).toEqual([])
     expect(r.state.stageHistory).toEqual([])
-    expect(r.view).toEqual({ popup: null, stageShown: false })
+    expect(r.view).toEqual({ popup: null, stageShown: false, showcase: null })
     // 整えた状態で、そのまま進められる
     const next = endEvents(drain(r.state))
     expect(next.phase).toBe('week')
@@ -209,7 +209,7 @@ describe('D-02 漫才ボケの3択と対応力', () => {
   }
   it('芸風と客の好みが違っても、対応力が線を越えれば客に合わせたボケでドッ', () => {
     const kinds: StageKind[] = ['netamise', 'sankou', 'tozai', 'grad_prelim', 'grad_final']
-    expect(kinds.map(adlibLine)).toEqual([35, 45, 55, 55, 60])
+    expect(kinds.map(adlibLine)).toEqual([30, 40, 48, 48, 52])
     for (const kind of kinds) {
       const line = adlibLine(kind)
       const low = shuru(line - 1)

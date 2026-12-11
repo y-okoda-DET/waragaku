@@ -3,7 +3,7 @@ import { CARDS, STARTER_CARDS } from './data/cards'
 import { TOTAL_TURNS, expectedClassmates, turnOf, weekInfo } from './data/calendar'
 import { CIRCLE_PARTNER, INITIAL_SENIORS, PARTNER_CANDIDATES } from './data/people'
 import { DEV_STORIES, classmatesOf, scheduleBondEvent, seniorDrama, tie } from './bonds'
-import { applyKodawari } from './kodawari'
+import { KODAWARI, applyKodawari, kodawariOf } from './kodawari'
 import { TUNING, addSkill, clamp, count, gain, has, push, removeSkill, story, withGainScale, yen } from './core'
 import { STORIES, applyQueue, queueHead } from './events'
 import { scriptOf } from './partnerLines'
@@ -130,6 +130,7 @@ export function jishurenStat(s: GameState): StatKey {
 export const BAITO_PAY = 30000 // バイト1回（苦学生は1.25倍、まかないは別）
 const BAITO_COND = 8
 const JISHUREN_COND = 7
+const NETA_POLISH = 2
 export const DAY_COST = { jishulive: 2000, kangeki: 1500 } satisfies Partial<Record<DayAction['type'], number>>
 export const NIGHT_COST: Record<string, number> = { douki: 2000 }
 // 来週の家賃と食費。これが払えないと、昼はバイトしか選べない
@@ -142,6 +143,8 @@ function applyDay(s: GameState, a: DayAction, rng: Rng): void {
   switch (a.type) {
     case 'neta': {
       gain(s, 'idea', has(s, 'ryousan') ? 3.5 : 2.5)
+      // 書いているうちに、今のネタの直しどころも見つかる（ネタ作りばかりの年が、完成度で大きく損をしないように）
+      s.neta.polish = clamp(s.neta.polish + NETA_POLISH)
       s.condition = clamp(s.condition - 8)
       count(s, 'neta')
       log.push(flavor('netazukuri', rng))
@@ -175,7 +178,11 @@ function applyDay(s: GameState, a: DayAction, rng: Rng): void {
         else if (weekInfo(s.turn).month >= 6 && weekInfo(s.turn).month <= 9 && rng.chance(0.5)) log.push(flavor('awase_park_summer', rng))
       } else if (place === 'karaoke') log.push(flavor('awase_karaoke', rng))
       else log.push(flavor('awase_family', rng))
-      if (rng.chance(0.08)) story(s, 'late_partner')
+      // 「相方が来ない」は1周に1回だけ（同じ文を2度読ませない）
+      if (rng.chance(0.08) && !s.flags.late_partner_seen) {
+        s.flags.late_partner_seen = true
+        story(s, 'late_partner')
+      }
       break
     }
     case 'jishuren': {
@@ -196,7 +203,7 @@ function applyDay(s: GameState, a: DayAction, rng: Rng): void {
       } else if (kind === 'kintore') {
         gain(s, 'stamina', 3.5)
         log.push(flavor('jishuren_kintore', rng))
-        log.push('体が軽い。体力が付いてきた気がする。')
+        log.push('体が軽い。体力がついてきた気がする。')
       } else {
         gain(s, 'adlib', 3.5)
         log.push(flavor('jishuren_dance', rng))
@@ -288,7 +295,8 @@ function applyNight(s: GameState, a: NightAction, rng: Rng): void {
       if (count(s, 'nomi') >= 12) addSkill(s, 'kotowarenai', '▲先輩の飲みについて行くのも、これで12回目。誘われると、もう断れない。クセ「断れない」がついた。')
       log.push(flavor('nomi', rng, { senior: senior.name }))
       // 飲みを重ねると、その先輩の話が進む（最後の話で特殊能力を受け継げることがある）
-      seniorDrama(s, senior.id)
+      // 山場の週（12月4週・2月2〜4週）は、先輩の話を進めない（最後の通しや打ち上げの前後に、途中の章を挟まない）
+      if (!quietWeek(s.turn)) seniorDrama(s, senior.id)
       if (senior.respect >= 40) {
         s.neta.polish = clamp(s.neta.polish + 5)
         log.push(flavor(senior.id === 'nakaji' ? 'nomi_neta_std' : 'nomi_neta', rng, { senior: senior.name }))
@@ -344,22 +352,45 @@ function applyNight(s: GameState, a: NightAction, rng: Rng): void {
   }
 }
 
-function weeklyUpkeep(s: GameState): void {
-  s.money -= weeklyNeed(s)
+function weeklyUpkeep(s: GameState, deferRent = false): void {
+  if (!deferRent) s.money -= weeklyNeed(s)
   s.condition = clamp(s.condition - 3 + s.stats.stamina / 40)
   // やる気は少しずつ50に戻る
   s.motivation = clamp(s.motivation + ((has(s, 'homerare') ? 62 : 50) - s.motivation) * 0.08)
 }
 
+// 夏の強化合宿（9月2週）の参加費。7月から合宿の週まで、育成画面に「合宿費：あと◯円」を出す
+export const CAMP_FEE = 40000
+export const CAMP_TURN = turnOf(9, 2)
+export function campNote(s: GameState): { text: string; short: string; ok: boolean; now: boolean } | null {
+  if (s.turn < turnOf(7, 1) || s.turn > CAMP_TURN) return null
+  const lack = CAMP_FEE - s.money
+  const left = CAMP_TURN - s.turn
+  const when = left === 0 ? '今週' : left === 1 ? '来週' : `あと${left}週`
+  // short は所持金の下に出す短い形（375px 幅の見出しに収める）
+  const text = lack > 0 ? `合宿費：あと${lack.toLocaleString('ja-JP')}円` : '合宿費：足りる'
+  return { text: `${text}（${when}）`, short: text, ok: lack <= 0, now: left === 0 }
+}
+
 // ネタ見せの並び方。4択は最初の2回だけ出す。3回目からは前回と同じ並び方で並ぶ（出来事は出さず、1行だけ知らせる）。
 // 節目の月（クラス替え前の10月、最後の1月）と、早く並ぶと体調が危ない週だけ「いつもどおり／変える」を聞く
+// 早く並ぶ人に聞き直す体調の線（本番で噛みやすくなる45と同じ）
+const QUEUE_ASK_COND = 45
 const QUEUE_DONE = ['2時間前から最前列に並んだ', '1時間前に並んだ', 'ギリギリに行った', 'わざと列の後ろに並んだ']
 function queueUp(s: GameState, rng: Rng, month: number): void {
   const last = s.counters.queue_last
   if ((s.counters.queue_n ?? 0) < 2 || last === undefined) return story(s, 'queue')
-  if (month === 10 || month === 1 || (last <= 1 && s.condition < 50)) return story(s, 'queue', { again: last })
+  if (month === 10 || month === 1) return story(s, 'queue', { again: last })
+  if (last <= 1 && s.condition < QUEUE_ASK_COND) return story(s, 'queue', { again: last, tired: 1 })
   applyQueue(s, last, rng)
   s.weekLog.push(`${queueHead(s)}いつもどおり${QUEUE_DONE[last]}。`)
+}
+
+// 山場の週：12月4週（セリフが飛ぶ事故と帰り道）、2月2週（門出）、2月3・4週（打ち上げと最後の決断）。
+// 発展イベント・ランダムの出来事・解散の危機を挟まない
+export function quietWeek(turn: number): boolean {
+  const { month, week } = weekInfo(turn)
+  return (month === 12 && week === 4) || (month === 2 && week >= 2)
 }
 
 // 月イチ寄席のある月（第4週）
@@ -413,7 +444,7 @@ function scheduleEvents(s: GameState, rng: Rng): void {
   // 賞レースは、やりたいネタの大会だけに出る（コントならコント頂、漫才なら漫才天下一）
   if (month === 7 && week === 3 && s.player.style === 'conte') story(s, 'contest_entry', { kind: 'contest_conte' })
   if (month === 8 && week === 3 && s.player.style === 'manzai') story(s, 'contest_entry', { kind: 'contest_manzai' })
-  if (month === 9 && week === 1) s.weekLog.push(`もうすぐ9月2週の強化合宿。参加費4万円は、出発の朝に現金で払う。財布の中は${yen(s.money)}。`)
+  if (month === 9 && week === 1) s.weekLog.push(`もうすぐ9月2週の強化合宿。参加費4万円は、出発の朝に現金で払う。来週の朝、財布に4万円あれば行ける。財布の中は${yen(s.money)}。`)
   if (month === 9 && week === 2) story(s, 'gasshuku')
   if (month === 12 && week === 1 && s.player.background === 'circle' && s.partner?.name === '佐倉' && !s.flags.naitei_done) {
     s.flags.naitei_done = true
@@ -432,10 +463,10 @@ function scheduleEvents(s: GameState, rng: Rng): void {
   // 発展イベントかランダムイベント（週に1つまで）。発展イベントが起きられるなら、そちらを優先しやすい
   // 10月からは毎週なにかの行事があるので、発展イベントだけは行事の週にも（半分くらいの確率で）起きる
   const free = s.pending.length === 0
-  // 門出の週は、通し・袖・予選・決勝がひと続き。あいだに別の人の話を挟まない
-  const kadodeWeek = month === 2 && week === 2
-  const bonded = (free ? rng.chance(0.7) : s.turn >= turnOf(10, 1) && rng.chance(0.5)) && !kadodeWeek && scheduleBondEvent(s, rng)
-  if (!bonded && s.pending.length === 0 && rng.chance(0.25)) {
+  // 山場の週は、ひと続きの場面のあいだに別の人の話を挟まない
+  const quiet = quietWeek(s.turn)
+  const bonded = (free ? rng.chance(0.7) : s.turn >= turnOf(10, 1) && rng.chance(0.5)) && !quiet && scheduleBondEvent(s, rng)
+  if (!bonded && !quiet && s.pending.length === 0 && rng.chance(0.25)) {
     const pool: [string, Record<string, string | number>?][] = []
     // 「ネタを一行も書かない相方」の話なので、ネタを書く堂島と佐倉には起きない
     if (s.partner && s.partner.name !== '堂島' && s.partner.name !== '佐倉') pool.push(['shinneta'])
@@ -451,8 +482,9 @@ function scheduleEvents(s: GameState, rng: Rng): void {
     story(s, key, params)
   }
   // 事務所に内緒の営業の話は、自主ライブ界隈で顔が売れてくると、行事の週にも来る
-  else if (!free && !bonded && month >= 10 && (s.counters.jishulive ?? 0) >= 4 && !s.flags.chokueigyou_seen && rng.chance(0.2)) story(s, 'chokueigyou')
-  if (s.partner && s.partner.bond < 12 && !s.flags.kaisan_warned) {
+  else if (!free && !bonded && !quiet && month >= 10 && (s.counters.jishulive ?? 0) >= 4 && !s.flags.chokueigyou_seen && rng.chance(0.2)) story(s, 'chokueigyou')
+  // 解散の危機も山場の週には重ねない（2月4週は「4月から」が同じ役目を持つ）。次の週に回る
+  if (s.partner && s.partner.bond < 12 && !s.flags.kaisan_warned && !quiet) {
     s.flags.kaisan_warned = true
     story(s, 'kaisan')
   }
@@ -481,7 +513,11 @@ export function runWeek(prev: GameState, day: DayAction, night: NightAction): Ga
       applyNight(s, night, rng)
       lucky(s, night.type, rng)
     })
-    weeklyUpkeep(s)
+    // 合宿の週は、出発の朝に参加費を払ってから、その週の家賃と食費を払う（財布に4万円あれば行ける）
+    // 払えない週は、いつもどおり先に家賃と食費を払う
+    const camp = s.turn === CAMP_TURN && s.money >= CAMP_FEE
+    if (camp) s.counters.rent_due = weeklyNeed(s)
+    weeklyUpkeep(s, camp)
     scheduleEvents(s, rng)
   })
   s.phase = 'event'
@@ -499,6 +535,14 @@ export function resolveStory(prev: GameState, choice: number, text?: string): Ga
   if (CAREER_SCENES.some((c) => c.key === ev.key)) s.flags[pickFlag(ev.key, choice)] = true
   const k = ev.key in DEV_STORIES ? TUNING.bond : TUNING.event
   withRng(s, (rng) => withGainScale(k, () => STORIES[ev.key].resolve?.(s, choice, rng, ev.params ?? {}, text)))
+  // 試練で譲れないものを曲げたかどうかは、寸評で使う
+  if (ev.key === 'shiren' && kodawariOf(s, ev.key, choice) === 'bend') s.flags.shiren_bent = true
+  // 合宿の受付が済んだら、あと回しにしていたその週の家賃と食費を払う
+  if (ev.key === 'gasshuku' && s.counters.rent_due) {
+    s.money -= s.counters.rent_due
+    s.counters.rent_due = 0
+    if (s.money < 0 && s.flags.gasshuku_went) s.weekLog.push('参加費を払ったら、今週の家賃が足りなくなった。大家さんに、来週まで待ってもらった。')
+  }
   return s
 }
 
@@ -596,7 +640,7 @@ function applyStageEffects(s: GameState, r: GameState['lastStage'] & {}, rng: Rn
       s.contestResults.push({ name, result: passed ? '1回戦通過（2回戦敗退）' : '1回戦敗退' })
       r.lines.push('夜、公式サイトの結果ページを何度も更新した。')
       r.lines.push(passed ? `${s.comboName}の名前があった。` : `${s.comboName}の名前は、なかった。`)
-      r.verdict = { head: `${name} 1回戦`, text: passed ? '通過！' : '敗退', good: passed }
+      r.verdict = { head: '結果発表', text: passed ? '通過！' : '敗退', good: passed }
       if (passed) {
         s.teacherEval = clamp(s.teacherEval + 10)
         s.staffEval = clamp(s.staffEval + 8)
@@ -717,7 +761,9 @@ export function finishWeek(prev: GameState): GameState {
       else if (before !== s.classRank) s.weekLog.push(`クラスが${{ none: '', ume: '梅組', take: '竹組', matsu: '松組' }[s.classRank]}に変わった。`)
     }
     s.turn += 1
-    s.classmates = Math.max(90, expectedClassmates(s.turn) + rng.int(-3, 3))
+    // 同期の人数は、前の週より増えない（辞めた人は戻らない）。門出の週のあとは動かさない（門出に出た人数＝卒業式の人数）
+    const roll = Math.max(90, expectedClassmates(s.turn) + rng.int(-3, 3))
+    if (s.turn <= turnOf(2, 2)) s.classmates = Math.min(s.classmates, roll)
     if (s.turn >= TOTAL_TURNS) {
       s.turn = TOTAL_TURNS
       if ((s.counters.rest ?? 0) >= 8 || has(s, 'chikoku')) story(s, 'kyusai')
@@ -731,6 +777,12 @@ export function finishWeek(prev: GameState): GameState {
   return s
 }
 
+// 極み「秘蔵っ子」の線。先輩ひとりと、仲も認めもここまで積んだ人だけ（高校卒業のうまい人で1割、見せ場もよく決める人で3割）。
+// 仲は、バイトの少ない元会社員でも届く80。絞るのは認め（舞台でウケ続けないと貯まらない）のほう
+export const KUMI = { like: 80, respect: 92 }
+// 武器「苦学生」に要るバイトの回数
+export const KUGAKU_BAITO = 8
+
 function checkSkills(s: GameState): void {
   const c = (k: string) => s.counters[k] ?? 0
   if (c('tsukamiUke') >= 3) addSkill(s, 'tsukami', '最初の一言でつかむ舞台が、3回続いた。武器「ツカミ名人」を身につけた。')
@@ -741,10 +793,10 @@ function checkSkills(s: GameState): void {
   if (s.player.style === 'conte' && s.stats.expr >= 45) addSkill(s, 'hyoui', '表現力が上がって、コントの役に入りきれるようになった。武器「憑依型」を身につけた。')
   if (s.player.style === 'manzai' && s.stats.word >= 45) addSkill(s, 'hayakuchi', 'ワード力が上がって、言葉が詰まらずに出てくるようになった。武器「早口」を身につけた。')
   if (c('contestPass') >= 1) addSkill(s, 'battle', '賞レースの予選を通った。勝ち方が、少し見えた。武器「バトル脳」を身につけた。')
-  if (c('nomi') >= 6) addSkill(s, 'kawaigarare', '先輩と何度も飲みに行くうちに、誘われる側になっていた。武器「かわいがられ」を身につけた。')
+  if (c('nomi') >= 6) addSkill(s, 'kawaigarare', '先輩の飲みに何度も付き合ううちに、向こうから声がかかるようになった。武器「かわいがられ」を身につけた。')
   if (c('orei') >= 4) addSkill(s, 'orei', '翌朝のお礼を欠かさず送っていたら、手が勝手に動くようになった。武器「お礼が早い」を身につけた。')
   if (c('dame') >= 4) addSkill(s, 'hagane', 'ダメ出しに慣れてきた。武器「鋼のメンタル」を身につけた。')
-  if (c('baito') >= 10) addSkill(s, 'kugaku', 'バイトのシフトを10回こなした。働きながら続けるのが、当たり前になった。武器「苦学生」を身につけた。')
+  if (c('baito') >= KUGAKU_BAITO) addSkill(s, 'kugaku', `バイトのシフトを${KUGAKU_BAITO}回こなした。働きながら続けるのが、当たり前になった。武器「苦学生」を身につけた。`)
   if (s.partner && s.partner.bond >= 80) addSkill(s, 'aikata', '相方との関係が、言わなくても通じるところまで来た。武器「相方思い」を身につけた。')
   if (c('ume') >= 2) addSkill(s, 'zassou', '梅組の空気にも慣れた。武器「雑草魂」を身につけた。')
   if (c('suberi') >= 3 && s.stats.adlib >= 35) addSkill(s, 'suberikaeshi', 'スベった舞台を何度も経験して、スベったあとの一言が出るようになった。武器「スベり返し」を身につけた。')
@@ -762,7 +814,7 @@ function checkSkills(s: GameState): void {
     addSkill(s, 'tatakiage', '梅組でスベり、松組まで上がり、大舞台で爆笑を取った。スベった数だけ強い。極み「叩き上げ」に到達した。')
   if (has(s, 'aikata') && s.partner && s.partner.bond >= 100 && c('awase') >= 8 && c('mvp') >= 1)
     addSkill(s, 'meikonbi', '合宿でMVPを取った。目を見なくても、相方の次の一言が分かる。極み「名コンビ」に到達した。')
-  const patron = s.seniors.find((x) => x.like >= 75 && x.respect >= 60)
+  const patron = s.seniors.find((x) => x.like >= KUMI.like && x.respect >= KUMI.respect)
   if (patron && !has(s, 'kumi')) {
     addSkill(s, 'kumi', `${patron.name}さんと仲良くなり、芸も認めてもらえた。この人が引き上げてくれる。極み「秘蔵っ子」に到達した。`)
     s.flags[`patron_${patron.id}`] = true
@@ -831,19 +883,34 @@ const SAVE_KEY = 'lough-academy-save-v2'
 export interface ResumeView {
   popup?: { title: string; lines: string[]; dayLines?: number; startPlace?: string } | null
   stageShown?: boolean
+  // 見せ場の途中経過。at はどの舞台か（週/舞台の回数/種類）。答えた分は、読み込み直しても答え直せない
+  showcase?: { at: string; picks: unknown[]; conte?: unknown } | null
 }
 
 export function save(s: GameState, view?: ResumeView): void {
   try {
     // 印は「何も出していない」ときも書く（印のない古いセーブと区別するため）
-    localStorage.setItem(SAVE_KEY, JSON.stringify(view ? { ...s, resume: { popup: view.popup ?? null, stageShown: !!view.stageShown } } : s))
+    localStorage.setItem(SAVE_KEY, JSON.stringify(view ? { ...s, resume: { popup: view.popup ?? null, stageShown: !!view.stageShown, showcase: view.showcase ?? null } } : s))
   } catch {
     // 保存できない環境でも遊べるようにする
   }
 }
 
+// この端末で続きを残せるか（プライベートブラウズや容量切れでは残せない）。題名画面で先に知らせる
+export function canSave(): boolean {
+  try {
+    const k = `${SAVE_KEY}-probe`
+    localStorage.setItem(k, '1')
+    localStorage.removeItem(k)
+    return true
+  } catch {
+    return false
+  }
+}
+
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
+const own = (o: object, k: string) => Object.prototype.hasOwnProperty.call(o, k)
 const isStrings = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === 'string')
 
 // セーブの中身を確かめて、遊べる形に整える。形が合わなければ null（「続きから」を出さない）。
@@ -863,7 +930,17 @@ export function sanitizeSave(raw: unknown): { state: GameState; view: ResumeView
   if (!isStrings(s.skills) || !isStrings(s.cards)) return null
   if (!isObj(s.neta) || !isObj(s.neta.cards) || !isNum(s.neta.polish)) return null
   if (!isObj(s.counters) || !isObj(s.flags)) return null
+  // 数える値は0以上の整数だけ残す（段の番号に使うので、負・小数・文字があると落ちる）
+  for (const k of Object.keys(s.counters)) if (!Number.isInteger(s.counters[k]) || s.counters[k] < 0) delete s.counters[k]
+  // 並び方の番号は0〜3（文と効果の表を引く）
+  if (s.counters.queue_last !== undefined && s.counters.queue_last > 3) delete s.counters.queue_last
+  if (s.kodawari !== undefined && !Object.prototype.hasOwnProperty.call(KODAWARI, s.kodawari as string)) delete s.kodawari
+  if (s.ties !== undefined && (!isObj(s.ties) || !Object.values(s.ties).every(isNum))) delete s.ties
+  if (s.gifts !== undefined && (!isObj(s.gifts) || !Object.values(s.gifts).every((v) => typeof v === 'string'))) delete s.gifts
+  if (s.dayLines !== undefined && !isNum(s.dayLines)) delete s.dayLines
   if (!Array.isArray(s.seniors) || !s.seniors.every((x) => isObj(x) && typeof x.id === 'string' && isNum(x.like) && isNum(x.respect))) return null
+  // 名前は台本を引く鍵に使う。オブジェクトの持ち物でない名前（__proto__ など）は弾く
+  if (isObj(s.partner) && ['__proto__', 'constructor', 'prototype'].includes(s.partner.name as string)) return null
   if (s.partner != null && (!isObj(s.partner) || typeof s.partner.name !== 'string' || !isObj(s.partner.stats) || !isNum(s.partner.bond) || !isStrings(s.partner.skills))) return null
   // ネタ帳に、今の版にない札が残っていたら外す（点の計算で落ちないように）
   for (const slot of ['tsukami', 'tenkai', 'ochi'] as CardSlot[]) if (s.neta.cards[slot] && !CARDS.some((c) => c.id === s.neta.cards[slot])) s.neta.cards[slot] = null
@@ -873,19 +950,28 @@ export function sanitizeSave(raw: unknown): { state: GameState; view: ResumeView
   if (!isNum(s.risk)) s.risk = 0
   if (!['none', 'ume', 'take', 'matsu'].includes(s.classRank)) s.classRank = 'none'
   if (!isStrings(s.weekLog)) s.weekLog = []
-  if (!Array.isArray(s.contestResults)) s.contestResults = []
+  s.contestResults = Array.isArray(s.contestResults) ? s.contestResults.filter((c) => isObj(c) && typeof c.name === 'string' && typeof c.result === 'string') : []
   if (!isNum(s.gradRank)) s.gradRank = null
   if (!['early2', 'early1', 'late', 'last'].includes(s.queueChoice as string)) s.queueChoice = null
-  const okStage = (r: unknown): r is StageResult => isObj(r) && typeof r.kind === 'string' && r.kind in STAGES && isNum(r.score) && isNum(r.level) && Array.isArray(r.lines)
+  const okStage = (r: unknown): r is StageResult => isObj(r) && typeof r.kind === 'string' && own(STAGES, r.kind) && isNum(r.score) && isNum(r.level) && Array.isArray(r.lines)
   s.stageHistory = Array.isArray(s.stageHistory) ? s.stageHistory.filter(okStage) : []
   if (!okStage(s.lastStage)) s.lastStage = null
   // 知らない出来事・舞台は捨てる
-  s.pending = (Array.isArray(s.pending) ? s.pending : []).filter((ev) => isObj(ev) && ((ev.type === 'story' && typeof ev.key === 'string' && Object.prototype.hasOwnProperty.call(STORIES, ev.key)) || (ev.type === 'stage' && typeof ev.kind === 'string' && ev.kind in STAGES)))
+  s.pending = (Array.isArray(s.pending) ? s.pending : []).filter((ev) => isObj(ev) && ((ev.type === 'story' && typeof ev.key === 'string' && Object.prototype.hasOwnProperty.call(STORIES, ev.key)) || (ev.type === 'stage' && typeof ev.kind === 'string' && own(STAGES, ev.kind))))
+  // 週をまたいだあとの出来事（クラス替え）の途中で作られた古いセーブには印がない。読み終えたあと、もう1週進まないように補う
+  if (s.phase === 'event' && s.turn < TOTAL_TURNS && s.pending.some((ev) => ev.type === 'story' && ev.key === 'class_change')) s.flags.between = true
   let view: ResumeView | null = null
   if (isObj(resume)) {
     const pp = resume.popup
     const popup = isObj(pp) && typeof pp.title === 'string' && isStrings(pp.lines) && pp.lines.length ? { title: pp.title, lines: pp.lines, ...(isNum(pp.dayLines) ? { dayLines: pp.dayLines } : {}), ...(typeof pp.startPlace === 'string' ? { startPlace: pp.startPlace } : {}) } : null
-    view = { popup, stageShown: resume.stageShown === true && !!s.lastStage }
+    const sc = resume.showcase
+    const okGrade = (g: unknown) => g === 'great' || g === 'good' || g === 'miss'
+    const okText = (v: unknown) => v === undefined || typeof v === 'string'
+    const okPick = (p: unknown) => isObj(p) && okGrade(p.grade) && okText(p.said) && okText(p.label) && (p.beats === undefined || (Array.isArray(p.beats) && p.beats.length <= 3 && p.beats.every(okGrade)))
+    const cc = isObj(sc) ? sc.conte : undefined
+    const conte = isObj(cc) && Array.isArray(cc.beats) && cc.beats.length <= 2 && cc.beats.every((b) => isObj(b) && okGrade(b.grade) && typeof b.label === 'string') && okText(cc.said) ? cc : undefined
+    const showcase = isObj(sc) && typeof sc.at === 'string' && Array.isArray(sc.picks) && sc.picks.length <= 8 && sc.picks.every(okPick) ? { at: sc.at, picks: sc.picks, ...(conte ? { conte } : {}) } : null
+    view = { popup, stageShown: resume.stageShown === true && !!s.lastStage, showcase }
   }
   return { state: s, view }
 }
@@ -918,6 +1004,8 @@ export function loadView(): ResumeView | null {
 export function clearSave(): void {
   try {
     localStorage.removeItem(SAVE_KEY)
+    // 画面の側で覚えている「先週の予定」も一緒に消す（消したあとの1週目に、前の周の予定が出ないように）
+    localStorage.removeItem('waragaku_lastplan_v1')
   } catch {
     // 何もしない
   }

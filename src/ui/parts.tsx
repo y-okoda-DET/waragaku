@@ -35,7 +35,8 @@ export function PlayerAvatar({ player, size }: { player: PlayerProfile; size?: n
 }
 
 // tone="level" は値で色が変わる（〜24 赤、〜49 黄、〜74 緑、75〜 青）。人間関係のゲージに使う
-export function Bar({ label, value, max = 100, tone }: { label: string; value: number; max?: number; tone?: 'warn' | 'good' | 'level' }) {
+// marks：バーの上に入れる目盛り（体調の45と30のように、越えると何かが変わる線）
+export function Bar({ label, value, max = 100, tone, marks }: { label: string; value: number; max?: number; tone?: 'warn' | 'good' | 'level'; marks?: number[] }) {
   const pct = Math.max(0, Math.min(100, (value / max) * 100))
   const cls = tone === 'level' ? `lv${Math.min(3, Math.floor(pct / 25))}` : (tone ?? '')
   return (
@@ -43,6 +44,7 @@ export function Bar({ label, value, max = 100, tone }: { label: string; value: n
       <span className="bar-label">{label}</span>
       <span className="bar-track">
         <span className={`bar-fill ${cls}`} style={{ width: `${pct}%` }} />
+        {marks?.map((m) => <span key={m} className="bar-mark" style={{ left: `${(m / max) * 100}%` }} aria-hidden="true" />)}
       </span>
       <span className="bar-value">{Math.round(value)}</span>
     </div>

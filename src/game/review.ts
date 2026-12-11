@@ -50,7 +50,7 @@ export const PRAISE: Record<StatKey, string[]> = {
     'ワードが強い。3文字で客を持っていける。',
     '返しの一言が的確や。言い過ぎへんのがええ。',
     '言葉の置き場所が分かってる。教えてできることちゃう。',
-    '台本の一行一行に無駄がない。そこは認める。',
+    '台本の1行1行に無駄がない。そこは認める。',
   ],
   expr: [
     '顔と体で笑いが取れる。台本以上のことができる。',
@@ -225,7 +225,10 @@ export function buildReview(s: GameState, rank: string): Review {
   const k = s.kodawari ? KODAWARI[s.kodawari].label : undefined
   const keep = s.counters.kodawari_keep ?? 0
   const bend = s.counters.kodawari_bend ?? 0
-  const promise = k ? (keep >= bend ? `面談で「${k}」言うてたな。最後まで曲げへんかった。` : `面談で「${k}」言うてたな。何回か曲げたやろ。それも芸人や。`) : ''
+  // 守った・曲げたの場面が1つもなかった年は触れない。12月の試練で曲げた年は「曲げへんかった」と言わない
+  const bent = !!s.flags.shiren_bent
+  const stance: 'none' | 'kept' | 'back' | 'bent' = keep + bend === 0 ? 'none' : keep < bend ? 'bent' : bent ? 'back' : 'kept'
+  const promise = !k || stance === 'none' ? '' : stance === 'kept' ? `面談で「${k}」言うてたな。最後まで曲げへんかった。` : stance === 'back' ? `面談で「${k}」言うてたな。いっぺん曲げて、それでも持って帰ってきた。` : `面談で「${k}」言うてたな。何回か曲げたやろ。それも芸人や。`
   const comment = `${pickBy(PRAISE[top], `${key}|praise`)}${top === low ? '' : pickBy(STING[low], `${key}|sting`)}${promise}${close}`
 
   const neighbor = s.partner ? `${s.partner.name}${(s.counters.kaisan ?? 0) >= 1 ? '（組み直した相方）' : ''}` : s.flags.pin ? '空席（ピンで卒業）' : '空席'
@@ -236,5 +239,5 @@ export function buildReview(s: GameState, rank: string): Review {
 
   const gradeLine = grades.map((g) => `${SHORT[g.key]}${g.grade}`).join(' ')
 
-  return { grades, title, comment, oneLine: close, neighbor, gifts, gradeLine, kodawari: k ? `${k}（${keep >= bend ? '守り通した' : '何度か曲げた'}）` : undefined }
+  return { grades, title, comment, oneLine: close, neighbor, gifts, gradeLine, kodawari: k ? (stance === 'none' ? k : `${k}（${stance === 'kept' ? '守り通した' : stance === 'back' ? '一度曲げて、戻った' : '何度か曲げた'}）`) : undefined }
 }

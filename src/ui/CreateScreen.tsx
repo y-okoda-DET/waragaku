@@ -72,6 +72,7 @@ export function CreateScreen({ runs, onStart, onBack }: { runs: number; onStart:
           <span>呼ばれ方</span>
           <input value={callName} onChange={(e) => setCallName(e.target.value)} placeholder="例：ヤマちゃん" maxLength={10} />
         </label>
+        <p className="small">先輩や相方が、この名前で呼びます。</p>
       </section>
 
       <section className="card">
@@ -107,7 +108,7 @@ export function CreateScreen({ runs, onStart, onBack }: { runs: number; onStart:
       </section>
 
       <section className="card">
-        <h2>3. 担当</h2>
+        <h2>3. 担当とネタ</h2>
         <div className="seg">
           <button className={role === 'boke' ? 'on' : ''} onClick={() => setRole('boke')}>
             ボケ

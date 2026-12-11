@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { TOTAL_TURNS, weekLabel } from '../game/data/calendar'
-import { jishurenKind, nextStageLabel, type DayAction, type JishurenKind, type NightAction } from '../game/engine'
+import { campNote, jishurenKind, nextStageOf, weeklyNeed, type DayAction, type JishurenKind, type NightAction } from '../game/engine'
+import { conditionEffect } from '../game/stage'
 import { STAT_KEYS, STAT_LABEL, type GameState, type StatKey } from '../game/types'
 import { SKILL_BY_ID } from '../game/data/skills'
 import { LogPanel } from './Adv'
@@ -34,11 +35,6 @@ const JISHUREN: { v: JishurenKind; label: string; hint: string }[] = [
 const DAY_COST: Partial<Record<DayKey, number>> = { jishulive: 2000, kangeki: 1500 }
 const NIGHT_COST: Record<string, number> = { douki: 2000 }
 
-// 来週の家賃と食費。これが払えないと、昼はバイトしか選べない
-function weeklyNeed(s: GameState): number {
-  return 5000 + (s.player.origin === 'tokyo' && !s.flags.isourou ? 10000 : 0) + (s.skills.includes('rouhi') ? 3000 : 0)
-}
-
 type Sheet = 'neta' | 'people' | 'skills' | null
 
 // 先週の予定。次の週の初期値にし、「先週と同じ」をワンタップで選べるようにする（画面の側だけで覚える。セーブには入れない）
@@ -47,8 +43,10 @@ const PLAN_KEY = 'waragaku_lastplan_v1'
 function loadPlan(state: GameState): LastPlan | null {
   try {
     const p = JSON.parse(localStorage.getItem(PLAN_KEY) ?? 'null') as LastPlan | null
-    // 同じ人の、直前の週の予定だけを使う（行事で週が飛んだときのために2週前まで）
-    return p && p.who === state.player.name && p.turn < state.turn && state.turn - p.turn <= 2 ? p : null
+    // 中身が今の版の予定に合わないもの（壊れた記録、版が上がって消えた予定）は使わない
+    const ok = !!p && typeof p === 'object' && DAY_OPTIONS.some((o) => o.key === p.day) && JISHUREN.some((j) => j.v === p.kind) && typeof p.night === 'string' && typeof p.turn === 'number'
+    // 同じ人が最後に自分で選んだ予定だけを使う（「バイトしかない」週は覚えないので、それを1週はさんでも残るよう3週前まで）
+    return ok && p.who === state.player.name && p.turn < state.turn && state.turn - p.turn <= 3 ? p : null
   } catch {
     return null
   }
@@ -95,7 +93,8 @@ export function WeekScreen({ state, onRun, onNeta, intro = false, gains = {} }: 
   const [sub, setSub] = useState(false)
   const [skill, setSkill] = useState<string | null>(null)
   const [night, setNight] = useState<string>(lastPlan?.night ?? 'sleep')
-  const [tab, setTab] = useState<'day' | 'night'>('day')
+  // 「バイトしかない」週は昼を選べないので、夜の予定から開く（昼のタブには戻れる）
+  const [tab, setTab] = useState<'day' | 'night'>(mustWork ? 'night' : 'day')
   const [sheet, setSheet] = useState<Sheet>(null)
   const [log, setLog] = useState(false)
 
@@ -132,7 +131,8 @@ export function WeekScreen({ state, onRun, onNeta, intro = false, gains = {} }: 
   const nightLabel = nightOptions.find((o) => o.k === curNight)?.label ?? ''
   // 休むは8回目で出席不足（3月の卒業認定で救済の手伝い）。残り1回になったときだけ見せる
   const restLeft = 8 - (state.counters.rest ?? 0)
-  const dayTag = (k: DayKey) => (k === 'awase' && state.partner ? `${state.partner.name}と！` : k === 'rest' && restLeft === 1 ? 'あと1回で出席不足' : '')
+  // バイトの札の予告：入らないと、来週は家賃と食費が払えず「バイトしかない」になる
+  const dayTag = (k: DayKey) => (k === 'awase' && state.partner ? `${state.partner.name}と！` : k === 'rest' && restLeft === 1 ? 'あと1回で出席不足' : k === 'baito' && tightNext ? '入らないと来週はバイトだけ' : '')
   // 選んでいるものをもう一度タップしたら、次へ進む
   const pickDay = (k: DayKey) => {
     if (k === 'jishuren') {
@@ -145,15 +145,22 @@ export function WeekScreen({ state, onRun, onNeta, intro = false, gains = {} }: 
   const weakKind = jishurenKind(state)
   // 決定：選んだ予定を覚えてから週を進める
   const run = () => {
-    savePlan({ turn: state.turn, who: p.name, day: curDay, kind, night: curNight })
+    // 「バイトしかない」週は自分で選んだ予定ではないので、覚えない（次の週の初期値と「先週と同じ」がバイトにならないように）
+    if (!mustWork) savePlan({ turn: state.turn, who: p.name, day: curDay, kind, night: curNight })
     onRun(buildDay(), buildNight(), `${dayLabel}／${nightLabel}`)
   }
   const pickNight = (k: string) => (k === curNight ? run() : setNight(k))
   // 先週と同じ予定が今週もそのまま選べるときだけ、ワンタップのボタンを出す
-  const again = lastPlan && !mustWork && !dayLocked(lastPlan.day) && !nightLocked(lastPlan.night) && nightOptions.some((o) => o.k === lastPlan.night) ? lastPlan : null
+  // 今週に舞台がある週は出さない（体調を見ずに進めてしまわないように）
+  const next = nextStageOf(state)
+  const camp = campNote(state)
+  const again = lastPlan && !mustWork && next?.weeks !== 0 && !dayLocked(lastPlan.day) && !nightLocked(lastPlan.night) && nightOptions.some((o) => o.k === lastPlan.night) ? lastPlan : null
   const againLabel = again
     ? `${again.day === 'jishuren' ? `自主練（${JISHUREN.find((j) => j.v === again.kind)!.label}）` : DAY_OPTIONS.find((o) => o.key === again.day)!.label}／${nightOptions.find((o) => o.k === again.night)!.label}`
     : ''
+  // このまま働かずに今週の家賃と食費を払うと、来週は「バイトしかない」になる
+  const tightNext = !mustWork && state.money - need < need
+  const cond = conditionEffect(state.condition)
   const runAgain = () => {
     if (!again) return
     savePlan({ ...again, turn: state.turn })
@@ -181,12 +188,18 @@ export function WeekScreen({ state, onRun, onNeta, intro = false, gains = {} }: 
           <button className="adv-log-btn" onClick={() => setLog(true)}>
             ログ
           </button>
-          <div className={`money ${state.money < 20000 ? 'low' : ''}`}>¥{state.money.toLocaleString()}</div>
+          <div className="money-box">
+            <div className={`money ${state.money < 20000 ? 'low' : ''}`}>¥{state.money.toLocaleString()}</div>
+            {/* 家計の見通し：毎週の出費。7月から合宿の週までは、合宿費まであといくらか */}
+            <small className={`money-note ${camp ? (camp.ok ? 'ok' : 'lack') : ''}`}>{camp ? camp.short : `毎週 −${need.toLocaleString()}円`}</small>
+          </div>
         </div>
         {/* 2行目は横幅いっぱいに使い、組の名前が折り返さないようにする */}
         <div className="week-sub" style={{ fontSize: 'min(12px, 3vw)' }}>
           のこり{TOTAL_TURNS - state.turn}週 ／ 同期 {state.classmates}人{state.classRank !== 'none' && ` ／ ${CLASS_LABEL[state.classRank]}`}
-          {nextStageLabel(state) && ` ／ ${nextStageLabel(state)}`}
+          {next && ' ／ '}
+          {/* 今週に舞台がある週は前に出して色を変える（夜の過ごし方が変わる週） */}
+          {next && (next.weeks === 0 ? <b className="this-week">今週：{next.short}</b> : `次：${next.short}（${next.when}）`)}
         </div>
       </header>
 
@@ -197,8 +210,10 @@ export function WeekScreen({ state, onRun, onNeta, intro = false, gains = {} }: 
         <div className="me-body">
           <div className="me-name">
             {p.callName}
+            {/* 体調の線：45を切ると本番で噛みやすく、30を切ると伸びが半分 */}
+            {cond.label && <span className={`cond-tag ${cond.level}`}>{cond.label}</span>}
           </div>
-          <Bar label="体調" value={state.condition} tone={state.condition < 30 ? 'warn' : undefined} />
+          <Bar label="体調" value={state.condition} tone={state.condition < 30 ? 'warn' : undefined} marks={[30, 45]} />
           <Bar label="やる気" value={state.motivation} tone={state.motivation < 30 ? 'warn' : 'good'} />
         </div>
       </section>
@@ -235,8 +250,9 @@ export function WeekScreen({ state, onRun, onNeta, intro = false, gains = {} }: 
           {mustWork && <p className="warn-note">来週の家賃と食費（{need.toLocaleString()}円）が払えない。今週はバイトしかない。</p>}
           {again && !(sub && curDay === 'jishuren') && (
             <button className="again" onClick={runAgain}>
-              <b>先週と同じ</b>
-              <span>{againLabel}</span>
+              <b>{state.turn - again.turn >= 2 ? '前と同じ' : '先週と同じ'}</b>
+              <span className="again-plan">{againLabel}</span>
+              <span className="again-go">進む ▶</span>
             </button>
           )}
           {sub && curDay === 'jishuren' ? (
@@ -267,7 +283,7 @@ export function WeekScreen({ state, onRun, onNeta, intro = false, gains = {} }: 
                 disabled={!!dayLocked(o.key)}
               >
                 {/* 「生活費が足りない」は上の注意書きに1回出ているので、札を7枚重ねない（薄くするだけ） */}
-                {dayLocked(o.key) ? !mustWork && <span className="tile-tag lock">{dayLocked(o.key)}</span> : dayTag(o.key) && <span className="tile-tag">{dayTag(o.key)}</span>}
+                {dayLocked(o.key) ? !mustWork && <span className="tile-tag lock">{dayLocked(o.key)}</span> : dayTag(o.key) && <span className={`tile-tag ${o.key === 'baito' && tightNext ? 'alert' : ''}`}>{dayTag(o.key)}</span>}
                 <span className="tile-name">{o.label}</span>
                 <span className="tile-hint">{o.key === 'jishuren' && curDay === 'jishuren' ? JISHUREN.find((j) => j.v === kind)!.label : o.hint}</span>
               </button>
@@ -276,7 +292,9 @@ export function WeekScreen({ state, onRun, onNeta, intro = false, gains = {} }: 
           )}
         </>
       ) : (
-        <div className="tiles">
+        <>
+          {mustWork && <p className="warn-note">今週の昼はバイト（来週の家賃と食費が払えない）</p>}
+        <div className={`tiles ${mustWork ? 'with-note' : ''}`}>
           {nightOptions.map((o) => (
             <button key={o.k} className={`tile ${curNight === o.k ? 'on' : ''}`} onClick={() => pickNight(o.k)} disabled={!!nightLocked(o.k)}>
               {nightLocked(o.k) ? <span className="tile-tag lock">{nightLocked(o.k)}</span> : o.tag && <span className="tile-tag">{o.tag}</span>}
@@ -285,6 +303,7 @@ export function WeekScreen({ state, onRun, onNeta, intro = false, gains = {} }: 
             </button>
           ))}
         </div>
+        </>
       )}
 
       {tab === 'day' ? (
@@ -332,7 +351,7 @@ export function WeekScreen({ state, onRun, onNeta, intro = false, gains = {} }: 
               <Bar label="認め" value={sr.respect} tone="level" />
             </div>
           ))}
-          <p className="small">ゲージの色は 赤＝冷えている、黄＝ふつう、緑＝良い、青＝とても良い。</p>
+          <p className="small">ゲージの色は、赤＝冷えている、黄＝ふつう、緑＝良い、青＝とても良い。</p>
           <p className="small">先輩は、仲が良いだけでは仕事に呼んでくれない。ウケたところを見せると「認め」が上がる。</p>
         </Modal>
       )}
@@ -342,7 +361,7 @@ export function WeekScreen({ state, onRun, onNeta, intro = false, gains = {} }: 
             <p className="small">まだ何もない。人と仲良くなったり、ネタ見せで結果を出したりすると身につく。</p>
           ) : (
             <>
-              <p className="small">タップすると効果が見られる。印は ★極み（めったに身につかない）／●武器／◆受け継いだ能力／▲クセ。</p>
+              <p className="small">タップすると効果が見られる。印は、★極み（めったに身につかない）／●武器／◆受け継いだ能力／▲クセ。</p>
               <div className="skills">
                 {state.skills.map((id) => (
                   <button key={id} className={`skill-pick ${skill === id ? 'on' : ''}`} onClick={() => setSkill(skill === id ? null : id)}>

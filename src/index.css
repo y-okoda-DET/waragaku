@@ -2639,3 +2639,186 @@ p {
 .credits dd {
   font-size: 13.5px;
 }
+
+/* ===== 2周目の直し（仕組みと画面） ===== */
+/* R2-D-02 家計の見通し：所持金の下に、毎週の出費（7月からは合宿費まであといくら）を小さく出す。高さは増やさない */
+.money-box {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1px;
+}
+.money-note {
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1.1;
+  white-space: nowrap;
+  color: var(--sub);
+}
+.money-note.lack {
+  color: var(--coral-ink);
+}
+.money-note.ok {
+  color: var(--good-ink, #1f7a4a);
+}
+/* 今週に舞台がある週 */
+.week-sub .this-week {
+  color: var(--coral-ink);
+  font-weight: 900;
+}
+/* D-12 体調の線（45：噛みやすい／30：伸び半分） */
+.bar-track {
+  position: relative;
+}
+.bar-mark {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--line);
+  opacity: 0.55;
+}
+.cond-tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 7px;
+  border-radius: 999px;
+  border: 1.5px solid var(--line);
+  font-size: 10.5px;
+  font-weight: 900;
+  vertical-align: 1px;
+  background: var(--sun);
+}
+.cond-tag.bad {
+  background: var(--coral-light);
+  color: var(--coral-ink);
+}
+/* バイトの札の予告（入らないと来週は固定） */
+.tile-tag.alert {
+  background: var(--coral-light);
+  color: var(--coral-ink);
+  border-color: var(--coral-ink);
+}
+/* R2-Q-02／R2-V-18 「先週と同じ」は1行に固定し、押すと進むボタンだと分かる形に */
+.again {
+  white-space: nowrap;
+  overflow: hidden;
+  box-shadow: 0 3px 0 var(--line);
+}
+.again::after {
+  content: none;
+}
+.again .again-plan {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.again .again-go {
+  flex: none;
+  margin-left: auto;
+  font-weight: 900;
+  font-size: 11.5px;
+  background: var(--sun);
+  border: 2px solid var(--line);
+  border-radius: 999px;
+  padding: 0 8px;
+}
+@media (max-height: 720px) {
+  .screen.week { gap: 8px; }
+  .week .again { min-height: 28px; }
+}
+@media (max-height: 720px) {
+  /* 所持金の札を少し詰めて、下の添え書きのぶんを作る */
+  .week .money { padding: 0 10px; font-size: 14px; }
+  /* 「バイトしかない」週の夜：注意書きのぶん、札の上下を詰める */
+  .week .tiles.with-note .tile { padding-block: 4px; min-height: 0; }
+}
+
+/* R2-V-01 低い画面（375×667 など）の見せ場：3択が画面の外に出ないよう、絵の枠と説明を詰める。高い端末は変えない */
+@media (max-height: 720px) {
+  .screen.showcase { gap: 7px; }
+  .screen.showcase .sc-stage.has-bg { height: clamp(150px, 25svh, 240px); }
+  .screen.showcase .sc-people img { height: calc(clamp(150px, 25svh, 240px) * 0.68); }
+  .screen.showcase .sc-help.opt-help { display: none; }
+  .screen.showcase .sc-read { font-size: 11.5px; gap: 2px; }
+  .screen.showcase .sc-opt { padding-block: 7px; min-height: 0; }
+  .screen.showcase .options { gap: 6px; }
+  .screen.showcase .sc-stage.has-bg .sc-line,
+  .screen.showcase .sc-stage.has-bg .sc-answer { font-size: 14px; padding: 4px 9px; }
+}
+/* R2-V-07 高い画面：結果が出たあとの空きを、擬音の大きさに使う */
+@media (min-height: 780px) {
+  .showcase .sc-outcome:not(.small-outcome) { margin-block: auto; padding: 0; }
+  .showcase .sc-outcome:not(.small-outcome) .sc-sound { font-size: min(96px, 21vw); white-space: nowrap; }
+  .showcase .sc-outcome:not(.small-outcome) .sc-label { font-size: 18px; }
+  .showcase .sc-outcome:not(.small-outcome) + button.primary.big { margin-top: 0; }
+}
+/* R2-V-08 間・長押し・暗転の帯を太く、針を見失わない太さに */
+.sc-ma { height: 28px; }
+.sc-needle { width: 6px; margin-left: -3px; box-shadow: 0 0 0 2px var(--card); }
+/* R2-V-02 総合評価：黄色い札の上でも読めるよう、白い札を敷く */
+.rank {
+  background: var(--card);
+  border: var(--stroke) solid var(--line);
+  border-radius: 16px;
+  padding: 0 12px 6px;
+  box-shadow: 3px 3px 0 var(--line);
+}
+.combo.pin { background: var(--card); color: var(--ink); border: 2px solid var(--line); }
+/* R2-V-04 スマホを横にしたとき：縦で遊ぶ案内を出す（PC の低い窓には出さない） */
+@media (orientation: landscape) and (max-height: 480px) and (pointer: coarse) {
+  #root::after {
+    content: 'スマホを縦にして遊んでください';
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    display: grid;
+    place-items: center;
+    background: var(--sun);
+    color: var(--ink);
+    font: 400 20px/1.6 var(--display);
+  }
+}
+/* R2-V-06 2人並び：もう一段大きく。聞き手が半分隠れるくらいでよい */
+.adv-scene.has-bg .adv-cast:has(> .adv-chara:nth-child(2):last-child) .adv-chara.art {
+  flex: 0 0 74%;
+  margin-inline: -12%;
+}
+.adv-cast.has-focus .adv-chara.focus { z-index: 1; }
+/* R2-V-09 320 幅：見出しが ♪ に重ならない大きさに。能力名を折らない */
+@media (max-width: 350px) {
+  .week-head .date { font-size: 18px; }
+  .week-head-right { gap: 4px; }
+  .week .money { padding: 0 8px; font-size: 13px; }
+  .week .stat { font-size: 9.5px; letter-spacing: -0.03em; }
+}
+/* R2-V-10 タブレットの縦：列を画面の縦の中央に置く（下3割が空かないように） */
+@media (min-height: 1000px) and (min-width: 700px) {
+  .screen.week { min-height: 0; }
+  .week .primary.big { margin-top: 24px; }
+  #root:has(> .screen.week) { display: grid; align-content: center; min-height: 100svh; }
+}
+/* R2-V-13 止まったときの画面 */
+.boundary-face { width: 96px; height: 96px; object-fit: cover; object-position: top; border-radius: 50%; border: var(--stroke) solid var(--line); background: var(--sun); align-self: center; }
+.boundary-title { font-family: var(--display); font-weight: 400; font-size: 26px; margin: 8px 0 0; text-align: center; }
+.boundary-detail { font-size: 12px; color: var(--sub); text-align: center; }
+.boundary-detail p { margin: 4px 0 0; word-break: break-all; }
+/* R2-V-14 クレジット：長い値は項目名の下に左寄せで置く（1文字だけ次の行に残さない） */
+.credits div.wrap { flex-direction: column; gap: 2px; }
+.credits div.wrap dd { text-align: left; }
+/* R2-V-17 題名の3人：左右の顔が画面の端で切れないよう、中央へ寄せる */
+.title-cast .tc-0 { margin-right: -15%; }
+.title-cast .tc-2 { margin-left: -15%; }
+/* Q-19 続きがあるときの確認 */
+.ask-new { position: relative; z-index: 1; display: flex; flex-direction: column; gap: 8px; }
+.ask-new p { margin: 0; font-weight: 900; font-size: 13.5px; text-align: center; background: var(--card); border: var(--stroke) solid var(--line); border-radius: 12px; padding: 6px 10px; }
+.nosave { color: var(--coral-ink); font-weight: 900; }
+/* R2-V-19 本番前：初回の案内が出ても 390×844 に収まるよう、案内の箱を詰める */
+.screen.event > .hint { padding-block: 5px; line-height: 1.4; }
+/* 360×640 でも育成画面が1画面に収まるように、もう一段詰める */
+@media (max-height: 650px) {
+  .screen.week { gap: 6px; }
+  .week .tile { min-height: 0; }
+}

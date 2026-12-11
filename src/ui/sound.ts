@@ -18,7 +18,12 @@ const KEY = 'waragaku_sound_v1'
 let settings: Settings = { on: true, bgm: 0.6, se: 0.8 }
 try {
   const raw = localStorage.getItem(KEY)
-  if (raw) settings = { ...settings, ...JSON.parse(raw) }
+  if (raw) {
+    // 形の合わない値（数でない音量など）は捨てて、既定の値で鳴らす
+    const v = JSON.parse(raw) as Record<string, unknown> | null
+    const vol = (x: unknown, d: number) => (typeof x === 'number' && Number.isFinite(x) ? Math.min(1, Math.max(0, x)) : d)
+    if (v && typeof v === 'object') settings = { on: typeof v.on === 'boolean' ? v.on : settings.on, bgm: vol(v.bgm, settings.bgm), se: vol(v.se, settings.se) }
+  }
 } catch {
   // 保存できない環境では、遊んでいる間だけ覚える
 }

@@ -115,7 +115,9 @@ export function buildEpilogue(s: GameState): ResultSummary {
     text: s.risk >= 50 ? '事務所を通さない仕事をしていたことが発覚。2か月の謹慎になった。' : `のぼりざかライブ。数百組の中で${passes > 0 ? '一つ勝ち上がった' : '勝ち上がれなかった'}。`,
   })
 
-  if (patron) months.push({ label: '6月', text: `${patron.name}さんの営業にバーターで呼ばれた。移動の車の中でネタを見てもらった。` })
+  // 謹慎は5月から2か月。6月はまだ舞台に立てない
+  if (s.risk >= 50) months.push({ label: '6月', text: '謹慎中。劇場にも稽古場にも入れない。バイトのシフトだけが増えた。' })
+  else if (patron) months.push({ label: '6月', text: `${patron.name}さんの営業にバーターで呼ばれた。移動の車の中でネタを見てもらった。` })
   else if (friendOnly) months.push({ label: '6月', text: `${friendOnly.name}さんから、飲みには誘われる。でも、ライブには呼ばれない。` })
   else months.push({ label: '6月', text: '同期と自主ライブを打った。客席は11人。打ち上げのほうが盛り上がった。' })
 
@@ -127,11 +129,16 @@ export function buildEpilogue(s: GameState): ResultSummary {
     if (v >= 64) return '2回戦敗退'
     return '1回戦敗退'
   }
-  const conte = contest(s.player.style === 'conte' ? 5 : -8)
-  const manzai = contest(s.player.style === 'manzai' ? 5 : -8)
+  // 在学中に1回戦を通った人は、1年目も1回戦では落ちない（去年より後ろに下がらない）
+  const passed = (s.counters.contestPass ?? 0) >= 1
+  const own = (r: string) => (passed && r === '1回戦敗退' ? '2回戦敗退' : r)
+  const conteRaw = contest(s.player.style === 'conte' ? 5 : -8)
+  const manzaiRaw = contest(s.player.style === 'manzai' ? 5 : -8)
+  const conte = s.player.style === 'conte' && !pin ? own(conteRaw) : conteRaw
+  const manzai = s.player.style === 'manzai' && !pin ? own(manzaiRaw) : manzaiRaw
   if (pin) {
     months.push({ label: '7月', text: 'コント頂も漫才天下一も、ひとりでは出られない。同期の予選を、客席から観た。' })
-    months.push({ label: '11月', text: `ひとり芸王座：${conte}。${conte === '1回戦敗退' ? '受付で「おひとりですか」と聞かれた。' : '袖で、ひとりで小さくガッツポーズをした。'}` })
+    months.push({ label: '9月', text: `ひとり芸王座：${conte}。${conte === '1回戦敗退' ? '受付で「おひとりですか」と聞かれた。' : '袖で、ひとりで小さくガッツポーズをした。'}` })
   } else {
     // 1年目も、やりたいネタの大会に出る
     if (s.player.style === 'conte') months.push({ label: '7月', text: `コント頂：${conte}。${conte === '1回戦敗退' ? '結果ページに名前はなかった。' : ''}` })
@@ -166,10 +173,10 @@ export function buildEpilogue(s: GameState): ResultSummary {
     months.push({
       label: '2月',
       text: {
-        sainou: kept ? 'ネタ帳は、この1年で3冊増えた。全部、自分の字だ。' : '人にもらったネタで、劇場の出番を1回増やした。ウケた。少しだけ、悔しかった。',
+        sainou: kept ? 'ネタ帳は、この1年で3冊増えた。全部、自分の字だ。' : patron ? `${patron.name}さんにもらったネタで、劇場の出番を1回増やした。ウケた。少しだけ、悔しかった。` : '作家さんに直してもらったネタで、劇場の出番を1回増やした。ウケた。少しだけ、悔しかった。',
         kane: kept ? 'バイトは週3のまま。舞台のギャラは、まだ交通費で消える。それでも、正社員の話は断った。' : 'バイトのシフトが週5になった。舞台の日より、厨房の日のほうが多い。',
-        kyaku: kept ? '劇場の出待ちが、2人になった。2人とも、名前を覚えてくれていた。' : '審査員ウケのネタで、予選をひとつ上がった。客席の後ろの方は、静かだった。',
-        nantonaku: kept ? '同期は、また何人か辞めた。理由は今も「なんとなく」のまま。それでも、まだ残っている。' : '辞めた同期の送別会で、自分も辞めると言いかけた。言わなかったが、言いかけたことは覚えている。',
+        kyaku: kept ? (buzz && !tv ? '劇場の出待ちが、3人になった。3人とも、名前を覚えてくれていた。' : '劇場の出待ちが、2人になった。2人とも、名前を覚えてくれていた。') : '審査員ウケのネタで、予選をひとつ上がった。客席の後ろの方は、静かだった。',
+        nantonaku: kept ? '同期は、また何人か辞めた。こっちが続ける理由は、今も「なんとなく」のまま。それでも、まだ残っている。' : '辞めた同期の送別会で、自分も辞めると言いかけた。言わなかったが、言いかけたことは覚えている。',
       }[s.kodawari],
     })
   }

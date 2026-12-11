@@ -10,7 +10,12 @@ const extra = `.screen{padding-left:max(16px,env(safe-area-inset-left,0px));padd
 .title{min-height:90svh}
 .sticky{bottom:calc(12px + env(safe-area-inset-bottom,0px))}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}`
-const html = `<title>ワラガク！お笑い養成所の1年</title>
+const html = `<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="description" content="同期300人。卒業するころ、両隣はいなくなっている。お笑い養成所の1年を過ごす育成シミュレーション。">
+<title>ワラガク！ とあるお笑い養成所の一年</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800;900&family=Dela+Gothic+One&display=swap" media="print" onload="this.media='all'">

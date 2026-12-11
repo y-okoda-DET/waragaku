@@ -9,8 +9,8 @@
 // 見せ場の出来は乱数で決めるが、漫才ボケの3択だけはゲームと同じ上限（芸風と客が合わず、対応力も足りない舞台はドッなし）を掛ける
 // 遊び方は3通り。「ふつう」は、体調とお金を見ながら満遍なくやる人のつもり
 import { CARD_BY_ID } from '../src/game/data/cards'
-import { createGame, doStage, endEvents, resolveStory, runWeek, setNetaCard, weeklyNeed, type DayAction, type NightAction } from '../src/game/engine'
-import { buildEpilogue } from '../src/game/epilogue'
+import { KUMI, createGame, doStage, endEvents, resolveStory, runWeek, setNetaCard, weeklyNeed, type DayAction, type NightAction } from '../src/game/engine'
+import { buildEpilogue, scoreParts } from '../src/game/epilogue'
 import { STORIES } from '../src/game/events'
 import { canGreatWord, showcaseCount, showcaseKind } from '../src/game/showcase'
 import { TUNING, gainWatch } from '../src/game/core'
@@ -48,6 +48,8 @@ const night = (s: GameState, r: () => number): NightAction => {
 type Chooser = (s: GameState, labels: string[], r: () => number) => number
 const anyChoice: Chooser = (_s, labels, r) => Math.floor(r() * labels.length)
 const lowFirst: Chooser = (s, labels, r) => {
+  // 合宿は、払えるなら行く（うまい人は合宿費を貯めている）
+  if (labels[0].startsWith('払って行く')) return s.money >= 40000 ? 0 : 1
   const order = [...STAT_KEYS].sort((a, b) => s.stats[a] - s.stats[b]).map((k) => STAT_LABEL[k])
   for (const name of order) {
     const i = labels.findIndex((h) => h.includes(name))
@@ -120,7 +122,7 @@ const POLICIES: Record<string, Player> = {
 }
 
 // 直前の1周で数えたもの
-let meta = { must: 0, cap: [0, 0] }
+let meta = { must: 0, cap: [0, 0], afford: 0 }
 // 週ごとに差し込む操作（札の入れ替えなど）
 let eachWeek: ((s: GameState) => GameState) | undefined
 
@@ -141,13 +143,15 @@ function play(seed: number, p: Player) {
       }
       else {
         const v = STORIES[ev.key].view(s, ev.params ?? {})
+        // 合宿の受付で、参加費を払えたか（行くかどうかは別）
+        if (ev.key === 'gasshuku' && s.money >= 40000) meta.afford = 1
         s = resolveStory(s, v.choices.length ? p.choose(s, v.choices.map((c) => `${c.label}${c.hint ?? ''}`), r) : 0, v.input ? 'テスト' : undefined)
       }
     }
     return s
   }
   let s = endEvents(drain(createGame({ name: '山田', callName: 'ヤマダ', role: seed % 2 ? 'boke' : 'tsukkomi', style: seed % 3 ? 'manzai' : 'conte', seed, background: process.env.BG })))
-  meta = { must: 0, cap: [0, 0] }
+  meta = { must: 0, cap: [0, 0], afford: 0 }
   for (let w = 0; s.phase !== 'result' && w < 100; w++) {
     // 画面で「今週はバイトしかない」になる週（来週の家賃と食費が払えない）
     if (s.money < weeklyNeed(s)) meta.must++
@@ -161,6 +165,9 @@ function play(seed: number, p: Player) {
 const pct = (a: number[], q: number) => [...a].sort((x, y) => x - y)[Math.floor((a.length - 1) * q)]
 const N = Number(process.argv[2] ?? 40)
 for (const k of ['action', 'event', 'bond', 'stage', 'growth'] as const) if (process.env[k.toUpperCase()]) TUNING[k] = Number(process.env[k.toUpperCase()])
+// 秘蔵っ子の線も試せる（KUMI_LIKE=90 KUMI_RESPECT=80）
+if (process.env.KUMI_LIKE) KUMI.like = Number(process.env.KUMI_LIKE)
+if (process.env.KUMI_RESPECT) KUMI.respect = Number(process.env.KUMI_RESPECT)
 // POL=うまい,ふつう のように、見る遊び方を絞れる
 const ONLY = process.env.POL?.split(',')
 for (const [name, player] of Object.entries(POLICIES)) {
@@ -181,12 +188,18 @@ for (const [name, player] of Object.entries(POLICIES)) {
     const pass = [0, 0]
     let baito = 0
     let must = 0
+    let camp = 0
+    let afford = 0
+    let finals = 0
     const routes: Record<string, number> = {}
     for (let i = 1; i <= N; i++) {
       const s = play(i, player)
       const ep = buildEpilogue(s)
       baito += (s.counters.baito ?? 0) / N
       must += meta.must / N
+      if (s.flags.gasshuku_went) camp++
+      afford += meta.afford
+      if (s.gradRank && s.gradRank <= 8) finals++
       routes[ep.route] = (routes[ep.route] ?? 0) + 1
       ranks[ep.rank] = (ranks[ep.rank] ?? 0) + 1
       total += ep.total
@@ -212,7 +225,7 @@ for (const [name, player] of Object.entries(POLICIES)) {
       `\n   点の幅 ${pct(totals, 0.1)}〜${pct(totals, 0.5)}〜${pct(totals, 0.9)} ｜ 卒業大会の順位 ${pct(grads, 0.1)}〜${pct(grads, 0.5)}〜${pct(grads, 0.9)}位`,
       `\n   舞台の出来 スベり${lv[0]} まばら${lv[1]} ウケ${lv[2]} 爆笑${lv[3]} ｜ 賞レース1回戦通過 ${pass[1]}/${pass[0] + pass[1]}`,
       `\n   舞台の点（真ん中） ` + Object.entries(sc).map(([k, v]) => `${k}${pct(v, 0.5)}`).join(' '),
-      `\n   バイト${baito.toFixed(1)}週 ｜ 「バイトしかない」${must.toFixed(1)}週 ｜ 爆笑の割合${Math.round((lv[3] / (lv[0] + lv[1] + lv[2] + lv[3])) * 100)}% ｜ 1年目 ` + Object.entries(routes).map(([k, v]) => `${k}${v}`).join(' '),
+      `\n   バイト${baito.toFixed(1)}週 ｜ 「バイトしかない」${must.toFixed(1)}週 ｜ 爆笑の割合${Math.round((lv[3] / (lv[0] + lv[1] + lv[2] + lv[3])) * 100)}% ｜ 合宿費を払えた${afford} 行った${camp} 門出の決勝${finals} /${N} ｜ 1年目 ` + Object.entries(routes).map(([k, v]) => `${k}${v}`).join(' '),
     )
   }
 }
@@ -293,6 +306,30 @@ if (process.argv[3] === 'kiwami') {
   }
 }
 
+// 先輩との仲・認め・飲みの回数（秘蔵っ子の線を決める用）。npx vite-node scripts/balance.ts 80 seniors
+if (process.argv[3] === 'seniors') {
+  for (const name of ['ふつう', 'うまい', 'すごくうまい']) {
+    const like: number[] = []
+    const resp: number[] = []
+    const nomi: number[] = []
+    const sleep: number[] = []
+    const pts: Record<string, number> = {}
+    const sk: Record<string, number> = {}
+    for (let i = 1; i <= N; i++) {
+      const s = play(i, POLICIES[name])
+      const best = [...s.seniors].sort((a, b) => Math.min(b.like, b.respect + 15) - Math.min(a.like, a.respect + 15))[0]
+      like.push(best.like)
+      resp.push(best.respect)
+      nomi.push(s.counters.nomi ?? 0)
+      sleep.push(s.condition)
+      for (const p of scoreParts(s)) pts[p.label] = (pts[p.label] ?? 0) + p.value / N
+      for (const id of s.skills) sk[id] = (sk[id] ?? 0) + 1
+    }
+    console.log(name, `仲 ${pct(like, 0.1)}〜${pct(like, 0.5)}〜${pct(like, 0.9)} ｜ 認め ${pct(resp, 0.1)}〜${pct(resp, 0.5)}〜${pct(resp, 0.9)} ｜ 飲み ${pct(nomi, 0.1)}〜${pct(nomi, 0.5)}〜${pct(nomi, 0.9)}回 ｜ 点の内訳 ` + Object.entries(pts).map(([k, v]) => `${k}${Math.round(v)}`).join(' '))
+    console.log('   特殊能力 ' + Object.entries(sk).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k}${v}`).join(' '))
+  }
+}
+
 // 担当・芸風ごとの点（うまい）。見せ場の上限（漫才ボケの3択）が効いていないかを見る。npx vite-node scripts/balance.ts 120 roles
 if (process.argv[3] === 'roles') {
   for (const name of ['ふつう', 'うまい', 'すごくうまい']) {
@@ -333,6 +370,8 @@ if (process.argv[3] === 'extra') {
       plan: (s, w) => [smartDay(s), s.condition < 50 ? { type: 'sleep' } : s.motivation < 65 ? { type: 'jikka' } : contact(s) && w % 2 ? { type: 'nomi', senior: contact(s)! } : w % 4 === 0 && s.money > 20000 ? { type: 'douki' } : { type: 'netacho' }],
     },
     'うまい＋エゴサ（寝ない夜の半分）': { ...POLICIES.うまい, plan: (s, w) => [smartDay(s), s.condition < 65 ? { type: 'sleep' } : s.motivation < 65 ? { type: 'jikka' } : w % 2 ? { type: 'egosa' } : { type: 'netacho' }] },
+    // ふつうの人が、合宿だけは狙う：8月から、育成画面の「合宿費：あと◯円」が消えるまでバイトを入れる
+    'ふつう＋合宿費を貯める（8月から）': { ...POLICIES.ふつう, choose: (s, labels, r) => (labels[0].startsWith('払って行く') ? (s.money >= 40000 ? 0 : 1) : anyChoice(s, labels, r)), plan: (s, w, r) => (s.turn >= 14 && s.turn <= 19 && s.money < 40000 + (s.turn < 19 ? 15000 : 0) && s.condition >= 30 ? [{ type: 'baito' }, night(s, r)] : POLICIES.ふつう.plan(s, w, r)) },
     観劇だけ: { ...POLICIES.うまい, plan: only('kangeki') },
     自主練だけ: { ...POLICIES.うまい, plan: only('jishuren') },
     自主ライブだけ: { ...POLICIES.うまい, plan: only('jishulive') },
@@ -357,6 +396,7 @@ if (process.argv[3] === 'extra') {
     let baito = 0
     let rest = 0
     let locked = 0
+    let went = 0
     for (let i = 1; i <= N; i++) {
       eachWeek = player.each
       const s = play(i, player)
@@ -365,9 +405,10 @@ if (process.argv[3] === 'extra') {
       baito += (s.counters.baito ?? 0) / N
       rest += (s.counters.rest ?? 0) / N
       locked += meta.must / N
+      if (s.flags.gasshuku_went) went++
       for (const id of ['bakushou', 'kumi', 'izumi', 'tatakiage', 'meikonbi']) if (s.skills.includes(id)) kw[id] = (kw[id] ?? 0) + 1
     }
-    console.log(`${name}: 平均${Math.round(t.reduce((a, b) => a + b, 0) / N)}点（${pct(t, 0.1)}〜${pct(t, 0.5)}〜${pct(t, 0.9)}）｜ バイト${baito.toFixed(1)} 「バイトしかない」${locked.toFixed(1)} 休む${rest.toFixed(1)} ｜ 爆笑請負人${kw.bakushou ?? 0} 秘蔵っ子${kw.kumi ?? 0} 泉${kw.izumi ?? 0} 叩き上げ${kw.tatakiage ?? 0} 名コンビ${kw.meikonbi ?? 0} /${N}`)
+    console.log(`${name}: 平均${Math.round(t.reduce((a, b) => a + b, 0) / N)}点（${pct(t, 0.1)}〜${pct(t, 0.5)}〜${pct(t, 0.9)}）｜ バイト${baito.toFixed(1)} 「バイトしかない」${locked.toFixed(1)} 休む${rest.toFixed(1)} ｜ 爆笑請負人${kw.bakushou ?? 0} 秘蔵っ子${kw.kumi ?? 0} 泉${kw.izumi ?? 0} 叩き上げ${kw.tatakiage ?? 0} 名コンビ${kw.meikonbi ?? 0} ｜ 合宿に行った${went} /${N}`)
   }
 }
 

@@ -40,7 +40,7 @@ export function AlbumScreen({ album, onBack }: { album: Album; onBack: () => voi
           <dd>{album.bestRank ? `${album.bestRank}${album.bestScore !== undefined ? `（${album.bestScore}点）` : ''}` : '-'}</dd>
           <dt>卒業大会</dt>
           <dd>{album.bestGrad ? (album.bestGrad === 1 ? '優勝（卒業総代）' : `${album.bestGrad}位`) : '-'}</dd>
-          <dt>うめた数</dt>
+          <dt>埋めた数</dt>
           <dd>
             {have} / {total}
           </dd>
@@ -51,13 +51,13 @@ export function AlbumScreen({ album, onBack }: { album: Album; onBack: () => voi
         <h2>経歴</h2>
         <div className="album-faces">
           {CAREERS.map((c) => (
-            <Face key={c.id} chara={CAREER_FACE[c.id] ?? 'hero_m'} locked={!openCareers(album.runs).includes(c.id)} />
+            <Face key={c.id} chara={CAREER_FACE[c.id] ?? 'hero_m'} locked={!album.careers.includes(c.id)} />
           ))}
         </div>
         <ul className="album-list">
           {CAREERS.map((c, i) => (
             <li key={c.id} className={album.careers.includes(c.id) ? '' : 'locked'}>
-              {!openCareers(album.runs).includes(c.id) ? `？？？（あと${i - album.runs}回卒業すると）` : album.careers.includes(c.id) ? `${c.label}で卒業` : `${c.label}（まだ卒業していない）`}
+              {!openCareers(album.runs).includes(c.id) ? `？？？（あと${i - album.runs}回卒業すると）` : album.careers.includes(c.id) ? `${c.label}（卒業済み）` : `${c.label}（まだ）`}
             </li>
           ))}
         </ul>
