@@ -20,13 +20,20 @@ export type Kodawari = 'sainou' | 'kane' | 'kyaku' | 'nantonaku'
 export type ClassRank = 'none' | 'ume' | 'take' | 'matsu'
 export type CardSlot = 'tsukami' | 'tenkai' | 'ochi'
 
+// 札の型。客席にはそれぞれ好みの型がある（講師＝王道、寄席の身内と審査員＝シュール、一般のお客さん＝ベタ）
+export type Kata = 'oudou' | 'shuru' | 'beta'
+
 export interface Card {
   id: string
   name: string
   slot: CardSlot
-  power: number
   style: Style | 'both'
-  // 学生お笑い臭の判定などに使う
+  kata: Kata
+  // どんなネタかの一言（ネタ帳と、手に入れた週の記録に出す）
+  blurb: string
+  // 展開の札だけ：見せ場に出る題材の名前。漫才とコントで題材が違う札は分けて持つ
+  topic?: string | { manzai: string; conte: string }
+  // 特殊能力の判定に使う（word：言葉を磨く人）
   tags?: ('niche' | 'body' | 'word' | 'jiji')[]
 }
 
@@ -64,7 +71,7 @@ export interface PlayerProfile {
   outfit: string
 }
 
-export type StageKind = 'netamise' | 'live' | 'contest_conte' | 'contest_manzai' | 'gasshuku' | 'tozai' | 'grad_prelim' | 'grad_final'
+export type StageKind = 'netamise' | 'live' | 'contest_conte' | 'contest_manzai' | 'gasshuku' | 'sankou' | 'tozai' | 'grad_prelim' | 'grad_final'
 
 export interface StageResult {
   kind: StageKind
@@ -75,6 +82,7 @@ export interface StageResult {
   lines: string[]
   passed?: boolean
   rank?: number
+  unseen?: boolean // ネタ見せで順番が回ってこなかった（スベった扱いにしない）
   // 見せ場と結果文（古いセーブにはない）
   showcase?: ('great' | 'good' | 'miss')[]
   tally?: Tally
@@ -82,12 +90,32 @@ export interface StageResult {
   why?: { label: string; text: string }[]
   // 大会の合否や順位。結果画面で大きく出す
   verdict?: { head: string; text: string; good: boolean }
+  // その舞台でかけた札（古いセーブにはない）
+  neta?: Record<CardSlot, string | null>
+  // 結果の画面の前に、会話画面で見せる場面（門出の予選で、相方の賭けに乗ったとき）。古いセーブにはない
+  prelude?: { title: string; lines: string[]; place?: string }
+  // 見せ場で実際に言った一言と返し（通信簿の「今年いちばんウケた一言」の材料。古いセーブにはない）
+  moments?: StageMoment[]
+}
+
+// 見せ場1つぶんの記録。lines は多くて3行（漫才：ボケとツッコミ／コント：設定と、相方のボケと、自分の受け）
+export interface StageMoment {
+  grade: 'great' | 'good' | 'miss'
+  lines: { who: 'me' | 'partner' | 'setting'; text: string }[]
+  partner?: string // そのときの相方の名前（ピンなら無し）
+}
+
+// 同期の名簿に引かれた線（古いセーブにはない）。out は辞めた順の出席番号、at はその線が引かれた週
+export interface Roster {
+  seed: number
+  out: number[]
+  at: number[]
 }
 
 // 結果文で数えるもの
 export interface Tally {
   warai: number // 笑い
-  suberi: number // スベリ
+  suberi: number // スベり
   kami: number // 噛み
   tobashi: number // ネタ飛ばし
   hakushu: number // 拍手笑い
@@ -111,15 +139,16 @@ export interface GameState {
   partner: Partner | null
   comboName: string
   seniors: Senior[]
-  dokiBond: number // 同期の結束
   staffEval: number // 作家・社員の評価
-  outsideRep: number // 外の縁（自主ライブ界隈）
   fans: number
-  safePlay: number // 気を遣った回数（多いと「無難」扱い）
-  edge: number // 尖り
   risk: number // 業界リスク（隠し）
   cards: string[]
   neta: Neta
+  // 展開の札 → 舞台にかけた回数（練り）と、見せ場に出した本数（次に出す見せ場を決める）。古いセーブにはない
+  netaUses?: Record<string, number>
+  netaShown?: Record<string, number>
+  // 直前の学院の中の舞台（授業・寄席）でかけた展開の札。続けてかけると飽きられる
+  netaLast?: string | null
   teacherEval: number
   classRank: ClassRank
   classmates: number
@@ -138,6 +167,7 @@ export interface GameState {
   kodawari?: Kodawari
   // 発展イベントで受け継いだ特殊能力 → 誰から
   gifts?: Record<string, string>
+  roster?: Roster
   dayLines?: number // 今週のできごとのうち、昼の予定の行数（背景を昼の絵にするため）
   phase: 'week' | 'event' | 'ending' | 'result'
 }

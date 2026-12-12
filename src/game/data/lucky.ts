@@ -23,7 +23,7 @@ export const LUCKY: Record<string, Lucky[]> = {
   ],
   jishuren: [
     { line: '練習のあと、通りすがりのおじいさんに「声がええな」と言われた。', stat: 'expr', amount: 2 },
-    { line: 'いつもより一往復長く続いた。体が少し慣れてきた。', stat: 'stamina', amount: 3 },
+    { line: 'いつもより1往復長く続いた。体が少し慣れてきた。', stat: 'stamina', amount: 3 },
     { line: '鏡に映った自分の顔が、思ったより死んでいた。直したら、急に表情が出るようになった。', stat: 'expr', amount: 3 },
   ],
   baito: [
@@ -40,7 +40,7 @@ export const LUCKY: Record<string, Lucky[]> = {
     { line: '終演後、出待ちの列で同じ芸人を好きな人と話した。何がウケるのか、客の側から少し分かった。', stat: 'idea', amount: 2 },
   ],
   tetsudai: [
-    { line: '出番前の先輩が、袖で一人ずっとブツブツ言っていた。あれが本番の準備なんだと分かった。', stat: 'guts', amount: 3 },
+    { line: '出番前の先輩が、袖でひとり、ずっとブツブツ言っていた。あれが本番の準備なんだと分かった。', stat: 'guts', amount: 3 },
     { line: '先輩が客席の空気を見て、ネタの順番をその場で入れ替えた。', stat: 'adlib', amount: 3 },
   ],
   rest: [
@@ -57,14 +57,14 @@ export const LUCKY: Record<string, Lucky[]> = {
   ],
   netacho: [
     { line: '夜中にネタ帳を読み返したら、半年前のボケに今ならオチがつけられると気づいた。', stat: 'idea', amount: 3 },
-    { line: '一行を三通りに書き直した。三つ目が一番短くて、一番強かった。', stat: 'word', amount: 3 },
+    { line: '1行を3通りに書き直した。3つ目がいちばん短くて、いちばん強かった。', stat: 'word', amount: 3 },
   ],
   egosa: [
     { line: '「あの人、間が独特」という書き込みを見つけた。自分では気づいていなかった。', stat: 'expr', amount: 2 },
   ],
   jikka: [
     { line: '母に今のネタを電話で聞かせたら、意外なところで笑った。', stat: 'word', amount: 2 },
-    { line: '父が電話口で「お前は小さい頃から目立ちたがりやった」と言った。少し勇気が出た。', stat: 'guts', amount: 2 },
+    { line: '父が電話口で「お前は小さいころから目立ちたがりやった」と言った。少し勇気が出た。', stat: 'guts', amount: 2 },
   ],
   sleep: [
     { line: 'ぐっすり眠れた。朝、体が軽い。', stat: 'stamina', amount: 2 },

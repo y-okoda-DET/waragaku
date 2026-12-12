@@ -34,7 +34,19 @@ export function CreateScreen({ runs, onStart, onBack }: { runs: number; onStart:
   const [role, setRole] = useState<Role>('boke')
   const [style, setStyle] = useState<Style>('manzai')
 
-  const ready = name.trim().length > 0
+  // 名前を空欄のまま願書を出したら、選んである性別に合う名前をこちらで付ける（呼ばれ方だけ入れてあれば、それは残す）
+  const start = () => {
+    const pick = <T,>(xs: T[]) => xs[Math.floor(Math.random() * xs.length)]
+    let full = name.trim()
+    let call = callName.trim()
+    if (!full) {
+      const sei = pick(SURNAMES)
+      const mei = pick(gender === 'male' ? MALE_NAMES : FEMALE_NAMES)
+      full = `${sei} ${mei}`
+      if (!call) call = pick([mei, sei, `${sei}ちゃん`, gender === 'male' ? `${sei}くん` : `${mei}ちゃん`])
+    }
+    onStart({ name: full, callName: call || full, gender, role, style, background: career })
+  }
 
   const randomize = () => {
     const pick = <T,>(xs: T[]) => xs[Math.floor(Math.random() * xs.length)]
@@ -66,16 +78,17 @@ export function CreateScreen({ runs, onStart, onBack }: { runs: number; onStart:
         <h2>1. 名前</h2>
         <label className="field">
           <span>名前</span>
-          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="例：山田 一平" maxLength={16} />
+          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="空欄なら、おまかせで付きます" maxLength={16} />
         </label>
         <label className="field">
           <span>呼ばれ方</span>
           <input value={callName} onChange={(e) => setCallName(e.target.value)} placeholder="例：ヤマちゃん" maxLength={10} />
         </label>
+        <p className="small">先輩や相方が、この名前で呼びます。</p>
       </section>
 
       <section className="card">
-        <h2>2. キャラクター</h2>
+        <h2>2. 経歴と見た目</h2>
         {open.length > 1 && (
           <div className="seg career-pick">
             {CAREERS.map((c) =>
@@ -107,7 +120,7 @@ export function CreateScreen({ runs, onStart, onBack }: { runs: number; onStart:
       </section>
 
       <section className="card">
-        <h2>3. 担当</h2>
+        <h2>3. 担当とネタ</h2>
         <div className="seg">
           <button className={role === 'boke' ? 'on' : ''} onClick={() => setRole('boke')}>
             ボケ
@@ -126,8 +139,8 @@ export function CreateScreen({ runs, onStart, onBack }: { runs: number; onStart:
         </div>
       </section>
 
-      <button className="primary big" disabled={!ready} onClick={() => onStart({ name: name.trim(), callName: callName.trim() || name.trim(), gender, role, style, background: career })}>
-        {ready ? '願書を出す' : '名前を入れてください'}
+      <button className="primary big" onClick={start}>
+        願書を出す
       </button>
     </div>
   )

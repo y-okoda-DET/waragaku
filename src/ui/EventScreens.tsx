@@ -1,11 +1,13 @@
-import { useState } from 'react'
-import { weekLabel } from '../game/data/calendar'
+import { useEffect, useState } from 'react'
+import { dateLabel } from '../game/data/calendar'
 import { storyView } from '../game/events'
-import { conditionWarning, STAGES } from '../game/stage'
+import { conditionWarning, stageSpec } from '../game/stage'
 import type { GameState, StageKind, StageResult } from '../game/types'
 import { AdvScreen } from './Adv'
 import { pushLog } from './log'
 import { NetaPanel } from './NetaPanel'
+import { Hint, SoundToggle } from './parts'
+import { se } from './sound'
 
 export function StoryScreen({ state, eventKey, params, onChoose }: { state: GameState; eventKey: string; params?: Record<string, string | number>; onChoose: (choice: number, text?: string) => void }) {
   const view = storyView(state, eventKey, params)
@@ -55,11 +57,14 @@ export function StoryScreen({ state, eventKey, params, onChoose }: { state: Game
 }
 
 export function StageIntro({ state, kind, onPerform, onNeta }: { state: GameState; kind: StageKind; onPerform: () => void; onNeta: (s: GameState) => void }) {
-  const spec = STAGES[kind]
+  const spec = stageSpec(state, kind)
   const [edit, setEdit] = useState(false)
   return (
     <div className="screen event">
-      <div className="date small">{weekLabel(Math.min(state.turn, 41))}</div>
+      <div className="row-between">
+        <div className="date small">{dateLabel(state.turn)}</div>
+        <SoundToggle />
+      </div>
       <article className="card story stage">
         <div className="small">{spec.venue}</div>
         <h1>
@@ -80,10 +85,14 @@ export function StageIntro({ state, kind, onPerform, onNeta }: { state: GameStat
             {edit ? '決めた' : '組み替える'}
           </button>
         </div>
-        <NetaPanel state={state} editable={edit} onChange={onNeta} />
+        <NetaPanel state={state} editable={edit} onChange={onNeta} kind={kind} />
       </section>
       {conditionWarning(state) && <p className="warn-note">{conditionWarning(state)}</p>}
-      <button className="primary big" onClick={onPerform}>
+      <Hint id="showcase" word="見せ場">
+        本番の途中で来る、自分の出番。お題は、ネタ帳の「展開」の札から出る。客席の好みを読んで一手を選ぶ（または間を合わせて押す）。ここでの出来が、ウケを大きく左右する。
+      </Hint>
+      {/* 画面が長くなっても、本番へ進むボタンは下に出したままにする */}
+      <button className="primary big sticky" onClick={onPerform}>
         出囃子が鳴る（本番）
       </button>
     </div>
@@ -96,12 +105,20 @@ const LEVEL_CELLS = [2, 4, 7, 10]
 
 export function StageResultView({ result }: { result: StageResult }) {
   const cells = LEVEL_CELLS[result.level]
+  // 結果の拍手。爆笑なら歓声、ウケたら拍手。まばらとスベりは見せ場で鳴らした音で足りる
+  useEffect(() => {
+    if (result.level === 3) se('cheer', 0.2)
+    else if (result.level === 2) se('clap', 0.2)
+  }, [result.level])
   return (
     <div className={`stage-result level-${result.level}`}>
       <div className="studio">
         <span className="blob" style={{ left: -60, top: 30, width: 220, height: 220, background: 'var(--sun-light)' }} />
         <span className="blob" style={{ right: -70, top: -50, width: 240, height: 240, background: '#ffb52e' }} />
-        <span className="studio-title">{result.title}</span>
+        <span className="studio-head">
+          <span className="studio-title">{result.title}</span>
+          <SoundToggle />
+        </span>
         <span className="dokkan" aria-hidden="true">
           {LEVEL_SOUND[result.level]}
         </span>
@@ -130,11 +147,11 @@ export function StageResultView({ result }: { result: StageResult }) {
         {result.tally && (
           <div className="tally">
             <span>笑い<b>{result.tally.warai}</b></span>
-            <span>スベリ<b>{result.tally.suberi}</b></span>
+            <span>スベり<b>{result.tally.suberi}</b></span>
             <span>噛み<b>{result.tally.kami}</b></span>
             <span>ネタ飛ばし<b>{result.tally.tobashi}</b></span>
             <span>拍手笑い<b>{result.tally.hakushu}</b></span>
-            <span className={result.tally.dokudan ? 'on' : ''}>独壇場<b>{result.tally.dokudan ? 'あり' : '―'}</b></span>
+            <span className={result.tally.dokudan ? 'on' : ''}>独壇場<b>{result.tally.dokudan ? 'あり' : '-'}</b></span>
           </div>
         )}
         {result.lines.map((l, i) => (
@@ -145,11 +162,13 @@ export function StageResultView({ result }: { result: StageResult }) {
         <div className="card why" style={{ marginTop: 12 }}>
           <h2>点数の内訳</h2>
           {result.why.map((w) => (
-            <div key={w.label} className={`why-row${w.label === '合計' ? ' total' : ''}`}>
-              <span>{w.label}</span>
+            <div key={w.label} className={`why-row${w.label === '合計' ? ' total' : w.label === 'ネタ帳' ? ' sub' : ''}`}>
+              <span>{w.label === 'ネタ帳' ? 'うち、ネタ帳' : w.label}</span>
               <b>{w.text}</b>
             </div>
           ))}
+          {/* 「ブレ・相性」が大きく動いた回でも、次に何をすればいいかが分かるように一言添える */}
+          {result.why.some((w) => /ブレ|相性/.test(w.label)) && <p className="why-note">「ブレ・相性」は、その日の運と客席との相性。自分で動かせるのは、見せ場・ネタと能力・体調の3つ。</p>}
         </div>
       )}
     </div>

@@ -25,9 +25,9 @@ export const BACKGROUNDS: Background[] = [
   {
     id: 'circle',
     name: '大学お笑いサークル出身',
-    blurb: '22歳。大学のお笑いサークルで4年、相方の佐倉と学生ライブに出てきた。学生の大会は準決勝まで。佐倉と組んだまま入学する。仕上がってるけど、一般のお客さんは知らない。',
+    blurb: '22歳。大学のお笑いサークルで4年、相方の佐倉と学生ライブに出てきた。学生の大会は準決勝まで。佐倉と組んだまま入学する。仕上がってはいる。ただ、知らないお客さんの前でやったことはない。',
     stats: { idea: 34, word: 32, expr: 14, guts: 26, adlib: 24, stamina: 18 },
-    money: 60000,
+    money: 70000,
     skills: ['kotoba', 'gakusei', 'shiagari'],
     cards: ['k_intelli', 'o_meta'],
     startsWithPartner: true,
@@ -62,9 +62,10 @@ export const BACKGROUNDS: Background[] = [
   {
     id: 'fresh',
     name: '高校卒業',
-    blurb: '18歳。東京生まれ東京育ちで、実家から通う。高校を出てそのまま入学した。何も知らないけど、伸びしろだけはある。',
+    blurb: '18歳。大阪の高校を出て、そのまま上京して入学した。駅から5分の風呂なしアパートでひとり暮らし。何も知らないけど、伸びしろだけはある。',
     stats: { idea: 14, word: 12, expr: 14, guts: 18, adlib: 14, stamina: 30 },
-    money: 40000,
+    // 何も買わなければ、最初の「バイトしかない」週は5月3週（最初のネタ見せのあと）になる額
+    money: 70000,
     skills: [],
     growth: 2,
   },

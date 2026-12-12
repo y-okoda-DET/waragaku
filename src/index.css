@@ -343,9 +343,14 @@ p {
   isolation: isolate;
 }
 .week-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 8px;
+}
+.week-head .week-sub {
+  grid-column: 1 / -1;
+  white-space: nowrap;
 }
 .week-left {
   font-size: 12px;
@@ -359,10 +364,13 @@ p {
 .week-head-right {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin-top: 6px;
+  gap: 6px;
+}
+.week-head .date {
+  white-space: nowrap;
 }
 .money {
+  white-space: nowrap;
   border: var(--stroke) solid var(--line);
   border-radius: 999px;
   background: var(--card);
@@ -1272,6 +1280,37 @@ p {
   background-position: center;
   padding-bottom: 0;
 }
+/* 人のいない場面の背景：床を切った横長のコマを真ん中に出し、上下は紙の地（点々）。人が出ると消えて、いつもの全面の背景に戻る */
+.adv-wide {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: #fff4d6 radial-gradient(rgba(180, 130, 40, 0.3) 1px, transparent 1.3px) 0 0 / 8px 8px;
+  opacity: 0;
+  transition: opacity 0.35s;
+  pointer-events: none;
+}
+.adv-wide.on {
+  opacity: 1;
+}
+.adv-wide-pic {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 48%;
+  transform: translateY(-50%);
+  height: 58%;
+  /* 絵の上から4分の3（天井から床の手前まで）だけを見せる */
+  background-size: auto 135%;
+  background-position: center 0;
+  border-top: var(--stroke) solid var(--line);
+  border-bottom: var(--stroke) solid var(--line);
+}
+@media (prefers-reduced-motion: reduce) {
+  .adv-wide {
+    transition: none;
+  }
+}
 .adv-scene.has-bg .adv-cast {
   margin: 0 -12px;
   gap: 0;
@@ -1369,7 +1408,9 @@ p {
   z-index: 2;
   left: 10px;
   right: 10px;
-  bottom: 10px;
+  /* 下に余白をとり、最後の選択肢の影（下の太線）が切れないようにする */
+  bottom: 4px;
+  padding-bottom: 6px;
   max-height: calc(100% - 56px);
   overflow-y: auto;
   display: flex;
@@ -1564,7 +1605,7 @@ p {
 .adv-top-left {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   min-width: 0;
 }
 .adv-top-left .studio-title {
@@ -1583,9 +1624,14 @@ p {
   flex-shrink: 0;
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
+}
+.adv-top-right .adv-log-btn {
+  padding: 1px 8px;
 }
 .adv-log-btn {
+  white-space: nowrap;
+  flex-shrink: 0;
   font-weight: 900;
   font-size: 12px;
   background: var(--card);
@@ -1894,6 +1940,7 @@ p {
 }
 .result-title {
   position: relative;
+  container-type: inline-size;
   align-items: center;
   text-align: center;
   padding: 18px 14px 16px;
@@ -1917,7 +1964,8 @@ p {
   border-radius: 4px;
 }
 .result-title strong {
-  font-size: 27px;
+  /* 枠の内側の幅（cqi）を、いちばん長い切れ目の字数で割った大きさまで縮める。1字は字送り込みで約1.1字分 */
+  font-size: min(27px, calc(100cqi / (var(--len, 8) * 1.1)));
   line-height: 1.35;
   letter-spacing: 0.04em;
   animation: shogo-in 0.9s cubic-bezier(.2,1.4,.4,1) 0.3s both;
@@ -1996,3 +2044,995 @@ p {
   margin: 6px 0 0;
   padding-left: 1.2em;
 }
+
+/* 音の設定とクレジット */
+.adv-log-btn.muted {
+  opacity: 0.55;
+  background: linear-gradient(to top right, transparent calc(50% - 1px), var(--ink) calc(50% - 1px), var(--ink) calc(50% + 1px), transparent calc(50% + 1px)), var(--card);
+}
+.sound-screen h1 {
+  margin: 0;
+  font-size: 22px;
+}
+.vol {
+  display: grid;
+  grid-template-columns: 64px 1fr;
+  align-items: center;
+  gap: 10px;
+  margin: 14px 0;
+  font-weight: 800;
+}
+.vol input {
+  width: 100%;
+  accent-color: var(--coral);
+}
+.credits {
+  margin: 8px 0 0;
+}
+.credits div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+.credits dt {
+  font-size: 14px;
+}
+.credits dd {
+  margin: 0;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.credits a {
+  color: var(--coral);
+}
+
+/* ===== リリース前レビュー1周目（画面）の直し ===== */
+:root {
+  /* 文字に使う濃い珊瑚色（白地で 4.5:1 以上）。地の色は今までどおり --coral */
+  --coral-ink: #c8321f;
+}
+
+/* V-09 珊瑚色の地の小さい文字は黒にする。珊瑚色の文字は濃い珊瑚色にする */
+.tile-tag,
+.stat-up,
+.telop-tag,
+.sc-answer,
+.adv-chara.is-me figcaption,
+.result-title .small {
+  color: var(--ink);
+}
+.tile-tag.lock {
+  color: #fff;
+}
+.month,
+.adv-log-list .log-choice,
+.credits a {
+  color: var(--coral-ink);
+}
+
+/* V-03 タブレット・PC：スマホの画面を紙の点々の上に置いた1枚の列として見せる */
+@media (min-width: 600px) {
+  html {
+    background: var(--sun-light);
+  }
+  body {
+    background: var(--sun-light) radial-gradient(rgba(180, 130, 40, 0.3) 1px, transparent 1.3px) 0 0 / 8px 8px;
+    min-height: 100vh;
+  }
+  #root {
+    position: relative;
+    max-width: 480px;
+    min-height: 100vh;
+    margin: 0 auto;
+    background: var(--bg);
+    border-inline: var(--stroke) solid var(--line);
+    box-shadow: 8px 0 0 var(--line);
+    overflow-x: clip;
+  }
+}
+
+/* V-02 タイトル：笑っている3人を置き、ボタンは画面の下に寄せる */
+.screen.title {
+  min-height: 100svh;
+  /* 3人の枠が伸びきるほど高い画面（タブレット）では、全体を縦の中央に置く */
+  justify-content: center;
+  gap: 10px;
+  padding-top: max(18px, 4svh);
+  padding-bottom: calc(12px + env(safe-area-inset-bottom));
+}
+.screen.title .title-logo {
+  margin: 6px 0 4px;
+}
+.screen.title .title-lead {
+  margin: 0;
+}
+.title-cast {
+  position: relative;
+  z-index: 0;
+  flex: 1 1 0;
+  min-height: 110px;
+  max-height: 440px;
+  margin: 0 -16px -20px;
+  overflow: hidden;
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  pointer-events: none;
+}
+.title-sun {
+  position: absolute;
+  left: 50%;
+  /* 円の頂点が枠の中に収まる大きさ（上が平らに切れないように） */
+  bottom: -62%;
+  height: 155%;
+  aspect-ratio: 1;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: var(--sun);
+}
+.title-cast img {
+  position: relative;
+  /* 3人が横に収まる大きさまで（枠が高いときは下に寄せ、上は円の色で埋める） */
+  height: min(86%, 62vw, 284px);
+  width: auto;
+  flex: none;
+  user-select: none;
+}
+.title-cast .tc-0 {
+  margin-right: -11%;
+}
+.title-cast .tc-1 {
+  z-index: 1;
+  height: min(100%, 72vw, 330px);
+}
+.title-cast .tc-2 {
+  margin-left: -11%;
+}
+.screen.title > button,
+.screen.title > .title-links,
+.screen.title > p.small {
+  position: relative;
+  z-index: 1;
+}
+.title-links {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 2px 20px;
+}
+.screen.title > p.small {
+  margin: 0;
+  font-size: 11px;
+}
+@media (max-height: 720px) {
+  .screen.title {
+    gap: 8px;
+    padding-top: 14px;
+  }
+  .screen.title .title-logo {
+    font-size: 50px;
+  }
+  .screen.title .title-logo small {
+    font-size: 15px;
+    margin-top: 6px;
+  }
+  .screen.title .title-lead {
+    line-height: 1.5;
+  }
+  .screen.title > .big:not(.primary) {
+    min-height: 46px;
+    padding: 8px 14px;
+    font-size: 16px;
+  }
+}
+
+/* V-04／E-088 会話画面：上の段に日付とボタン、下の段に題名。題名は切らない */
+.adv-top {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  row-gap: 6px;
+}
+.adv-top::after {
+  content: '';
+  order: 1;
+  flex-basis: 100%;
+  height: 0;
+  margin-top: -6px;
+}
+.adv-top-right {
+  margin-left: auto;
+  gap: 12px;
+}
+.adv-top > .studio-title {
+  order: 2;
+  max-width: 100%;
+  border-radius: 14px;
+  padding: 3px 12px;
+  line-height: 1.35;
+}
+
+/* V-08 小さいボタン：見た目は変えず、当たり判定だけ広げる（縦は44px前後になる） */
+.adv-log-btn,
+.steps > button,
+.stat-row button,
+.link,
+.chip {
+  position: relative;
+}
+.adv-log-btn::after,
+.steps > button::after {
+  content: '';
+  position: absolute;
+  inset: -10px -6px;
+}
+.stat-row button::after {
+  content: '';
+  position: absolute;
+  inset: -6px 0;
+}
+.link::after {
+  content: '';
+  position: absolute;
+  inset: -8px -6px;
+}
+.chip::after {
+  content: '';
+  position: absolute;
+  inset: -3px 0;
+}
+.week-head-right {
+  gap: 12px;
+}
+.sc-head-right,
+.studio-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.studio-head {
+  position: relative;
+  width: 100%;
+  justify-content: space-between;
+}
+
+/* V-05 選択肢が出ているあいだ、選択肢の高さのぶんだけ人物を上へ逃がす（絵の枠の高さは変えない） */
+.adv.has-after .adv-cast,
+.adv.has-after .adv-scene.has-bg .adv-cast {
+  margin-bottom: var(--after-h, 150px);
+}
+.adv.has-after .adv-chara.art img {
+  max-height: max(96px, calc(var(--scene-h) - var(--after-h, 150px) - 84px));
+}
+
+/* V-11 2人並ぶときは半分ずつ重ねて大きく見せる。聞き手は暗くせず、少し色を引く */
+.adv-scene.has-bg .adv-cast:has(> .adv-chara:nth-child(2):last-child) .adv-chara.art {
+  flex: 0 0 62%;
+  margin-inline: -6%;
+}
+.adv-cast.has-focus .adv-chara:not(.focus) img {
+  filter: saturate(0.7) brightness(0.94);
+}
+/* V-16 文章の箱の名札と同じ名前は、顔の下に重ねて出さない */
+.adv-chara.no-cap figcaption {
+  visibility: hidden;
+}
+/* V-15 人のいない場面：縦長の端末では絵のコマを大きくする */
+.adv-wide-pic {
+  height: clamp(58%, 46svh, 72%);
+}
+
+/* V-07 札は題名にも上の段の説明にもかからない位置に置く */
+.tile-tag {
+  z-index: 1;
+  top: -14px;
+  right: -5px;
+  font-size: 10.5px;
+  line-height: 1.5;
+  white-space: nowrap;
+  transform: rotate(3deg);
+}
+
+/* Q-16 生活費の注意は小さくまとめ、375×667 でも1画面に収める */
+.week .warn-note {
+  margin: 0;
+  padding: 4px 10px;
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+/* D-08 先週と同じ予定をワンタップで */
+.again {
+  width: 100%;
+  min-height: 30px;
+  padding: 2px 12px 2px 6px;
+  gap: 8px;
+  justify-content: flex-start;
+  text-align: left;
+  border-width: 2px;
+  box-shadow: 0 2px 0 var(--line);
+  font-size: 12.5px;
+  line-height: 1.3;
+}
+.again b {
+  flex: none;
+  background: var(--ink);
+  color: #fff;
+  border-radius: 999px;
+  padding: 1px 9px;
+  font-size: 11.5px;
+}
+.again::after {
+  content: '▶';
+  margin-left: auto;
+  font-size: 10px;
+}
+
+/* V-06 縦長の端末：札を大きくし、決定ボタンを画面の下端に付ける（375×667 は今までどおり） */
+@media (min-height: 780px) {
+  .screen.week {
+    min-height: 100svh;
+    gap: 11px;
+    padding-bottom: calc(20px + env(safe-area-inset-bottom));
+  }
+  .week .me {
+    padding: 10px 12px;
+  }
+  .week .me-face {
+    width: 72px;
+    height: 72px;
+  }
+  .week .stat {
+    font-size: 12px;
+    padding: 6px 0 4px;
+  }
+  .week .stat b {
+    font-size: 21px;
+  }
+  .week .stat-row button {
+    padding: 8px 6px;
+    font-size: 13.5px;
+  }
+  .week .tiles {
+    gap: 10px;
+  }
+  .week .tile {
+    min-height: 70px;
+    padding: 10px 12px;
+  }
+  .week .tile-name {
+    font-size: 16px;
+  }
+  .week .tile-hint {
+    font-size: 11.5px;
+  }
+  .week .tiles.must-work .tile {
+    min-height: 60px;
+  }
+  .week .again {
+    min-height: 38px;
+    font-size: 13.5px;
+  }
+  .week .primary.big {
+    margin-top: auto;
+    padding-block: 16px;
+  }
+  /* V-13 見せ場：押すボタンと選択肢を親指の届く下へ */
+  .screen.showcase {
+    min-height: 100svh;
+    padding-bottom: calc(28px + env(safe-area-inset-bottom));
+  }
+  .showcase > button.primary.big,
+  .showcase > .options {
+    margin-top: auto;
+  }
+  .showcase .sc-tap {
+    min-height: 84px;
+  }
+}
+@media (min-height: 900px) {
+  .week .tile {
+    min-height: 80px;
+  }
+}
+@media (min-height: 780px) and (min-width: 420px) {
+  .week .tile-hint {
+    font-size: 12.5px;
+  }
+}
+/* Q-16 生活費が足りない週（低い画面）：選べない札は題名だけにして、注意書きのぶんの高さを作る */
+@media (max-height: 720px) {
+  .week .tiles.must-work .tile {
+    min-height: 0;
+  }
+  .week .tiles.must-work .tile:disabled .tile-hint {
+    display: none;
+  }
+}
+
+/* V-14 月の途中の週は、週めくりを短くする */
+.week-curtain.short {
+  animation-duration: 1.5s;
+}
+.week-curtain.short .week-card {
+  animation-duration: 1.3s;
+}
+.week-curtain {
+  align-content: center;
+  gap: 14px;
+}
+.week-curtain-tip {
+  margin: 0;
+  color: #fff;
+  opacity: 0.7;
+  font-size: 12.5px;
+  font-weight: 800;
+  text-align: center;
+}
+
+/* V-12 総合評価の色は、能力の評価と同じ色分け（Aは珊瑚色のまま） */
+.rank-S {
+  color: #f2b100;
+}
+.rank-B {
+  color: var(--sun);
+}
+.rank-C {
+  color: #9fd8a8;
+}
+.rank-D {
+  color: #a9c8ec;
+}
+.rank-E,
+.rank-F,
+.rank-G {
+  color: #e6e2d8;
+}
+
+/* 下から出る板：暗幕をタップしても閉じられる */
+.modal-backdrop {
+  z-index: 60;
+  cursor: pointer;
+}
+.modal {
+  cursor: default;
+  /* 中身が長いときは中身だけを送り、「閉じる」はいつも見えるようにする */
+  max-height: min(80vh, 80svh);
+  overflow: hidden;
+}
+.modal-body {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* 初めての言葉に1回だけ添える案内 */
+.hint {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  background: var(--sun-light);
+  border: 2px solid var(--line);
+  border-radius: 12px;
+  padding: 8px 36px 8px 10px;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+.hint b {
+  flex: none;
+  background: var(--ink);
+  color: #fff;
+  border-radius: 999px;
+  padding: 0 9px;
+  font-size: 12px;
+  font-weight: 900;
+}
+.hint-close {
+  position: absolute;
+  right: 2px;
+  top: 2px;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: none;
+  background: none;
+  box-shadow: none;
+  font-size: 17px;
+}
+.howto-lead {
+  font-weight: 900;
+  font-size: 16px;
+}
+.howto {
+  margin: 0;
+  padding-left: 1.2em;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-weight: 600;
+  font-size: 14px;
+}
+
+/* クレジット */
+.credits-head {
+  margin: 14px 0 0;
+  font-size: 13px;
+  font-weight: 900;
+  color: var(--sub);
+}
+.credits div.wrap dd {
+  white-space: normal;
+  text-align: right;
+  font-size: 13.5px;
+}
+.credits div.wrap dt {
+  flex: none;
+}
+.license {
+  margin: 10px 0;
+  font-size: 13px;
+  font-weight: 700;
+}
+.license summary {
+  cursor: pointer;
+  padding: 6px 0;
+}
+.license pre {
+  margin: 6px 0 0;
+  max-height: 260px;
+  overflow: auto;
+  white-space: pre-wrap;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.5;
+  background: var(--soft);
+  border-radius: 8px;
+  padding: 8px;
+}
+
+/* V-10 卒業アルバム：丸い写真。まだの人は黒い影 */
+.album .screen-head {
+  justify-content: flex-start;
+}
+.album-faces {
+  display: flex;
+  gap: 10px;
+  margin: 6px 0 8px;
+}
+.album-face {
+  flex: none;
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  border: var(--stroke) solid var(--line);
+  background: var(--sun);
+  overflow: hidden;
+  display: inline-flex;
+  align-items: flex-start;
+  justify-content: center;
+}
+.album-face img {
+  width: 118%;
+  flex: none;
+}
+.album-face.locked {
+  background: var(--soft);
+}
+.album-face.locked img {
+  filter: brightness(0);
+  opacity: 0.75;
+}
+.album h3 {
+  align-items: center;
+}
+.album h3 .album-face {
+  width: 40px;
+  height: 40px;
+  border-width: 2px;
+}
+/* ♪ は幅が狭いので、当たり判定が44pxになる幅を持たせる */
+.adv-log-btn[aria-pressed][aria-label^='音'] {
+  min-width: 36px;
+}
+.credits dd {
+  font-size: 13.5px;
+}
+
+/* ===== 2周目の直し（仕組みと画面） ===== */
+/* R2-D-02 家計の見通し：所持金の下に、毎週の出費（7月からは合宿費まであといくら）を小さく出す。高さは増やさない */
+.money-box {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1px;
+}
+.money-note {
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1.1;
+  white-space: nowrap;
+  color: var(--sub);
+}
+.money-note.lack {
+  color: var(--coral-ink);
+}
+.money-note.ok {
+  color: var(--good-ink, #1f7a4a);
+}
+/* 今週に舞台がある週 */
+.week-sub .this-week {
+  color: var(--coral-ink);
+  font-weight: 900;
+}
+/* D-12 体調の線（45：噛みやすい／30：伸び半分） */
+.bar-track {
+  position: relative;
+}
+.bar-mark {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--line);
+  opacity: 0.55;
+}
+.cond-tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 7px;
+  border-radius: 999px;
+  border: 1.5px solid var(--line);
+  font-size: 10.5px;
+  font-weight: 900;
+  vertical-align: 1px;
+  background: var(--sun);
+}
+.cond-tag.bad {
+  background: var(--coral-light);
+  color: var(--coral-ink);
+}
+/* バイトの札の予告（入らないと来週は固定） */
+.tile-tag.alert {
+  background: var(--coral-light);
+  color: var(--coral-ink);
+  border-color: var(--coral-ink);
+}
+/* R2-Q-02／R2-V-18 「先週と同じ」は1行に固定し、押すと進むボタンだと分かる形に */
+.again {
+  white-space: nowrap;
+  overflow: hidden;
+  box-shadow: 0 3px 0 var(--line);
+}
+.again::after {
+  content: none;
+}
+.again .again-plan {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.again .again-go {
+  flex: none;
+  margin-left: auto;
+  font-weight: 900;
+  font-size: 11.5px;
+  background: var(--sun);
+  border: 2px solid var(--line);
+  border-radius: 999px;
+  padding: 0 8px;
+}
+@media (max-height: 720px) {
+  .screen.week { gap: 8px; }
+  .week .again { min-height: 28px; }
+}
+@media (max-height: 720px) {
+  /* 所持金の札を少し詰めて、下の添え書きのぶんを作る */
+  .week .money { padding: 0 10px; font-size: 14px; }
+  /* 「バイトしかない」週の夜：注意書きのぶん、札の上下を詰める */
+  .week .tiles.with-note .tile { padding-block: 4px; min-height: 0; }
+}
+
+/* R2-V-01 低い画面（375×667 など）の見せ場：3択が画面の外に出ないよう、絵の枠と説明を詰める。高い端末は変えない */
+@media (max-height: 720px) {
+  .screen.showcase { gap: 7px; }
+  .screen.showcase .sc-stage.has-bg { height: clamp(150px, 25svh, 240px); }
+  .screen.showcase .sc-people img { height: calc(clamp(150px, 25svh, 240px) * 0.68); }
+  .screen.showcase .sc-help.opt-help { display: none; }
+  .screen.showcase .sc-read { font-size: 11.5px; gap: 2px; }
+  .screen.showcase .sc-opt { padding-block: 7px; min-height: 0; }
+  .screen.showcase .options { gap: 6px; }
+  .screen.showcase .sc-stage.has-bg .sc-line,
+  .screen.showcase .sc-stage.has-bg .sc-answer { font-size: 14px; padding: 4px 9px; }
+}
+/* R2-V-07 高い画面：結果が出たあとの空きを、擬音の大きさに使う */
+@media (min-height: 780px) {
+  .showcase .sc-outcome:not(.small-outcome) { margin-block: auto; padding: 0; }
+  .showcase .sc-outcome:not(.small-outcome) .sc-sound { font-size: min(96px, 21vw); white-space: nowrap; }
+  .showcase .sc-outcome:not(.small-outcome) .sc-label { font-size: 18px; }
+  .showcase .sc-outcome:not(.small-outcome) + button.primary.big { margin-top: 0; }
+}
+/* R2-V-08 間・長押し・暗転の帯を太く、針を見失わない太さに */
+.sc-ma { height: 28px; }
+.sc-needle { width: 6px; margin-left: -3px; box-shadow: 0 0 0 2px var(--card); }
+/* R2-V-02 総合評価：黄色い札の上でも読めるよう、白い札を敷く */
+.rank {
+  background: var(--card);
+  border: var(--stroke) solid var(--line);
+  border-radius: 16px;
+  padding: 0 12px 6px;
+  box-shadow: 3px 3px 0 var(--line);
+}
+.combo.pin { background: var(--card); color: var(--ink); border: 2px solid var(--line); }
+/* R2-V-04 スマホを横にしたとき：縦で遊ぶ案内を出す（PC の低い窓には出さない） */
+@media (orientation: landscape) and (max-height: 480px) and (pointer: coarse) {
+  #root::after {
+    content: 'スマホを縦にして遊んでください';
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    display: grid;
+    place-items: center;
+    background: var(--sun);
+    color: var(--ink);
+    font: 400 20px/1.6 var(--display);
+  }
+}
+/* R2-V-06 2人並び：もう一段大きく。聞き手が半分隠れるくらいでよい */
+.adv-scene.has-bg .adv-cast:has(> .adv-chara:nth-child(2):last-child) .adv-chara.art {
+  flex: 0 0 74%;
+  margin-inline: -12%;
+}
+.adv-cast.has-focus .adv-chara.focus { z-index: 1; }
+/* R2-V-09 320 幅：見出しが ♪ に重ならない大きさに。能力名を折らない */
+@media (max-width: 350px) {
+  .week-head .date { font-size: 18px; }
+  .week-head-right { gap: 4px; }
+  .week .money { padding: 0 8px; font-size: 13px; }
+  .week .stat { font-size: 9.5px; letter-spacing: -0.03em; }
+}
+/* R2-V-10 タブレットの縦：列を画面の縦の中央に置く（下3割が空かないように） */
+@media (min-height: 1000px) and (min-width: 700px) {
+  .screen.week { min-height: 0; }
+  .week .primary.big { margin-top: 24px; }
+  #root:has(> .screen.week) { display: grid; align-content: center; min-height: 100svh; }
+}
+/* R2-V-13 止まったときの画面 */
+.boundary-face { width: 96px; height: 96px; object-fit: cover; object-position: top; border-radius: 50%; border: var(--stroke) solid var(--line); background: var(--sun); align-self: center; }
+.boundary-title { font-family: var(--display); font-weight: 400; font-size: 26px; margin: 8px 0 0; text-align: center; }
+.boundary-detail { font-size: 12px; color: var(--sub); text-align: center; }
+.boundary-detail p { margin: 4px 0 0; word-break: break-all; }
+/* R2-V-14 クレジット：長い値は項目名の下に左寄せで置く（1文字だけ次の行に残さない） */
+.credits div.wrap { flex-direction: column; gap: 2px; }
+.credits div.wrap dd { text-align: left; }
+/* R2-V-17 題名の3人：左右の顔が画面の端で切れないよう、中央へ寄せる */
+.title-cast .tc-0 { margin-right: -15%; }
+.title-cast .tc-2 { margin-left: -15%; }
+/* Q-19 続きがあるときの確認 */
+.ask-new { position: relative; z-index: 1; display: flex; flex-direction: column; gap: 8px; }
+.ask-new p { margin: 0; font-weight: 900; font-size: 13.5px; text-align: center; background: var(--card); border: var(--stroke) solid var(--line); border-radius: 12px; padding: 6px 10px; }
+.nosave { color: var(--coral-ink); font-weight: 900; }
+/* R2-V-19 本番前：初回の案内が出ても 390×844 に収まるよう、案内の箱を詰める */
+.screen.event > .hint { padding-block: 5px; line-height: 1.4; }
+/* 360×640 でも育成画面が1画面に収まるように、もう一段詰める */
+@media (max-height: 650px) {
+  .screen.week { gap: 6px; }
+  .week .tile { min-height: 0; }
+}
+
+/* ==== 新要素：同期の名簿／いちばんウケた一言／次の入学への誘い ==== */
+/* 育成画面：能力の札は押せる（説明の板が開く）。見た目と高さは前のまま */
+button.stat { box-shadow: none; cursor: pointer; font-weight: 800; }
+button.stat:active:not(:disabled) { transform: none; box-shadow: none; background: var(--soft); }
+button.stat.weak:active:not(:disabled) { background: var(--coral-light); }
+.stat-notes { display: flex; flex-direction: column; gap: 4px; }
+.stat-note { display: grid; grid-template-columns: 5.6em minmax(0, 1fr); gap: 8px; align-items: center; text-align: left; border-radius: 12px; padding: 5px 10px; box-shadow: none; border-width: 2px; }
+.stat-note b { font-weight: 900; font-size: 13px; white-space: nowrap; }
+.stat-note span { font-size: 12.5px; font-weight: 700; line-height: 1.4; }
+.stat-note.on { background: var(--sun-light); }
+.stat-note:active:not(:disabled) { transform: none; box-shadow: none; }
+/* 幕の「タップで進む」：4週目からは小さく薄く */
+.week-curtain-tip.quiet { opacity: 0.45; font-size: 11px; }
+
+/* 「同期 ◯人」：押すと名簿が開く。行の高さは変えない */
+.roster-open { display: inline; border: none; background: none; box-shadow: none; border-radius: 4px; padding: 0; font: inherit; font-weight: 900; line-height: inherit; text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 2px; position: relative; vertical-align: baseline; }
+.roster-open::after { content: ''; position: absolute; inset: -8px -4px; }
+.roster-open:active:not(:disabled) { transform: none; box-shadow: none; color: var(--coral-ink); }
+
+/* 名簿の板は、375×667 でも送らずに全部見えるように背を高くする */
+.modal:has(.roster) { max-height: min(94vh, 94svh); gap: 6px; padding: 12px 14px; }
+.roster { display: flex; flex-direction: column; gap: 6px; }
+.roster-count { display: flex; justify-content: space-between; align-items: baseline; font-weight: 800; font-size: 13px; }
+.roster-count b { font-family: var(--display); font-weight: 400; font-size: 22px; line-height: 1; }
+.roster-fresh { color: var(--coral-ink); font-weight: 900; font-size: 12px; }
+.roster-grid { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)) 6px repeat(10, minmax(0, 1fr)); gap: 2px; padding: 7px; background: var(--card); border: var(--stroke) solid var(--line); border-radius: 12px; }
+.roster-grid.pick { cursor: pointer; }
+.roster-grid .rc:nth-child(20n + 11) { grid-column-start: 12; }
+.rc { display: block; aspect-ratio: 1; border-radius: 2px; background: var(--bg); box-shadow: inset 0 0 0 1px #d8d0bf; }
+/* 辞めた人：升目が沈んで、斜めの線が1本 */
+.rc.out { box-shadow: none; background: linear-gradient(to top right, transparent calc(50% - 0.9px), #8d867a calc(50% - 0.9px), #8d867a calc(50% + 0.9px), transparent calc(50% + 0.9px)) #ebe5d8; }
+.rc.out.fresh { background: linear-gradient(to top right, transparent calc(50% - 1.1px), var(--coral) calc(50% - 1.1px), var(--coral) calc(50% + 1.1px), transparent calc(50% + 1.1px)) var(--coral-light); }
+.rc.m-me { background-color: var(--coral); box-shadow: inset 0 0 0 1.5px var(--line); }
+.rc.m-partner { background-color: var(--sun); box-shadow: inset 0 0 0 1.5px var(--line); }
+.rc.m-rival { background-color: var(--ink); box-shadow: none; }
+.rc.m-named { background-color: #fff; box-shadow: inset 0 0 0 1.5px var(--line); }
+/* 名前のある人が辞めたとき：枠は残って、中に黒い線 */
+.rc.out.m-named, .rc.out.m-partner, .rc.out.m-rival { background: linear-gradient(to top right, transparent calc(50% - 1.1px), var(--ink) calc(50% - 1.1px), var(--ink) calc(50% + 1.1px), transparent calc(50% + 1.1px)) #ebe5d8; box-shadow: inset 0 0 0 1.5px var(--line); }
+.rc.sel { outline: 2px solid var(--coral); outline-offset: 1px; position: relative; z-index: 1; }
+.roster-detail { display: flex; flex-direction: column; background: var(--soft); border-radius: 10px; padding: 4px 10px; min-height: 44px; justify-content: center; font-size: 12.5px; line-height: 1.45; }
+.roster-detail b { font-weight: 900; }
+.roster-detail span { font-weight: 700; color: var(--sub); }
+.roster-names { display: flex; flex-wrap: wrap; gap: 4px; }
+.roster-chip { padding: 1px 8px 1px 6px; font-size: 12px; font-weight: 800; border-width: 2px; box-shadow: none; gap: 4px; line-height: 1.5; }
+.roster-chip::before { content: ''; width: 9px; height: 9px; border-radius: 2px; background: #fff; box-shadow: inset 0 0 0 1.5px var(--line); flex: none; }
+.roster-chip.m-me::before { background: var(--coral); }
+.roster-chip.m-partner::before { background: var(--sun); }
+.roster-chip.m-rival::before { background: var(--ink); }
+.roster-chip.out { text-decoration: line-through; text-decoration-thickness: 2px; color: var(--sub); background: var(--soft); }
+.roster-chip.on { background: var(--sun-light); }
+.roster-chip:active:not(:disabled) { transform: none; box-shadow: none; }
+.roster-note { margin: 0; font-size: 11px; font-weight: 700; color: var(--sub); line-height: 1.4; }
+.modal .roster-note { font-weight: 700; }
+.roster-class { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; align-items: center; border-top: 2px dashed var(--line); padding-top: 6px; font-size: 11.5px; line-height: 1.4; }
+.roster-class b { font-weight: 900; font-size: 13px; white-space: nowrap; background: var(--card); border: 2px solid var(--line); border-radius: 999px; padding: 0 8px; }
+.roster-class span { font-weight: 700; color: var(--sub); }
+/* 結果画面：最後の名簿（1枚の絵） */
+.roster-final { display: flex; flex-direction: column; gap: 6px; }
+.roster-final h2 { margin: 0; }
+.roster-final .roster-note { font-size: 13px; font-weight: 800; color: var(--ink); }
+.roster-legend { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; }
+.roster-legend .rc { width: 11px; }
+
+/* 結果画面：今年いちばんウケた一言 */
+.best-line { margin-top: 12px; background: var(--card); border: var(--stroke) solid var(--line); border-radius: 14px; padding: 8px 12px 10px; box-shadow: 0 3px 0 var(--line); }
+.best-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 12px; font-weight: 900; color: var(--coral-ink); }
+.best-head small { font-size: 11.5px; color: var(--sub); font-weight: 800; white-space: nowrap; }
+.best-head small b { color: var(--coral-ink); font-weight: 900; }
+.best-rows { display: grid; grid-template-columns: fit-content(6.5em) minmax(0, 1fr); gap: 3px 10px; align-items: baseline; margin-top: 4px; line-height: 1.4; }
+.best-rows small { font-size: 11px; font-weight: 800; color: var(--sub); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.best-rows span { font-size: 14.5px; font-weight: 800; }
+.best-rows span.best-me { font-size: 17px; font-weight: 900; }
+.best-line.none span.best-me { font-size: 14.5px; color: var(--sub); }
+
+/* 結果画面：ピンで卒業した年の一言 */
+.goal-note { margin: 6px 0 0; font-size: 12.5px; font-weight: 700; color: var(--sub); border-top: 1.5px dashed var(--line); padding-top: 5px; }
+
+/* 結果画面の最後：次の入学への誘い */
+.invite { text-align: center; padding: 10px 14px 12px; border: 2px dashed var(--line); border-radius: 16px; background: var(--card); }
+.invite small { display: block; font-size: 11.5px; font-weight: 900; color: var(--coral-ink); letter-spacing: 0.08em; }
+.invite p { margin: 3px 0 0; font-size: 14px; font-weight: 800; line-height: 1.55; text-wrap: balance; }
+/* R2-J-09 点数の内訳：運の項目と、自分で動かせる項目を言い分ける一言 */
+.why-note { margin: 6px 0 0; padding-top: 6px; border-top: 1px dashed var(--soft); font-size: 12px; font-weight: 700; color: var(--sub); line-height: 1.5; }
+/* R2-V-05 卒業アルバム：経歴は、顔と札を1組ずつ横に並べる */
+.album-careers li { display: flex; align-items: center; gap: 10px; padding-block: 5px; }
+.album-careers .album-face { width: 44px; height: 44px; border-width: 2px; }
+.album-careers li span:last-child { min-width: 0; }
+.album-list.album-careers { flex-direction: column; flex-wrap: nowrap; }
+.roster-keys { display: flex; flex-wrap: wrap; gap: 2px 12px; }
+.roster-keys .roster-legend { font-weight: 800; }
+/* R2-V-17 の残り：幅の狭い画面（〜420px）では左右の2人を少し小さくして、さらに中央へ寄せる（髪と耳が画面の端で切れないように） */
+@media (max-width: 420px) {
+  .title-cast img { height: min(80%, 57vw, 284px); }
+  .title-cast .tc-1 { height: min(100%, 72vw, 330px); }
+  .title-cast .tc-0 { margin-right: -17.5%; }
+  .title-cast .tc-2 { margin-left: -17.5%; }
+}
+
+/* ==== 新要素：見せ場とネタ帳を結ぶ（札の型・相性・練り） ==== */
+.neta { gap: 6px; }
+.neta-crowd, .neta-preview { margin: 0; font-size: 12.5px; font-weight: 700; line-height: 1.45; }
+.neta-crowd b, .neta-preview b { display: inline-block; margin-right: 6px; background: var(--ink); color: #fff; border-radius: 6px; padding: 0 6px; font-size: 11.5px; }
+.neta-preview { background: var(--sun-light); border-radius: 10px; padding: 5px 8px; }
+.neta-slot-head { flex-wrap: wrap; gap: 4px 6px; font-size: 14px; }
+.neta-blurb { margin: 1px 0 0; font-size: 11.5px; line-height: 1.4; color: var(--sub); font-weight: 700; }
+.neta-slot .chips { margin-top: 4px; }
+.neta-slot .chip { padding: 4px 9px; font-size: 12.5px; gap: 4px; }
+.kata { font-size: 10.5px; font-weight: 900; border: 1.5px solid var(--ink); border-radius: 6px; padding: 0 4px; line-height: 1.5; white-space: nowrap; background: var(--card); }
+.kata.k-oudou { background: var(--soft); }
+.kata.k-shuru { background: var(--coral-light); }
+.kata.k-beta { background: var(--sun-light); }
+.fit { font-weight: 900; color: var(--coral-ink); font-size: 14px; line-height: 1; }
+.neri { font-size: 10.5px; font-weight: 800; color: var(--sub); white-space: nowrap; }
+.neri.ohako { color: var(--coral-ink); font-weight: 900; }
+.neta-sum { margin: 0; font-size: 12.5px; font-weight: 900; text-align: right; }
+.neta-sum small { font-weight: 700; color: var(--sub); }
+.neta > .small { margin: 0; line-height: 1.4; }
+/* コントの見せ場は、設定の行と3つの山の行のぶん縦に長い。「札」の行を足しても 390×844 で3択が収まるよう、絵の枠を少し低くする（低い画面は R2-V-01 の決まりのまま） */
+@media (min-height: 721px) {
+  .screen.showcase:has(.sc-steps) .sc-stage.has-bg { height: clamp(200px, 31svh, 280px); }
+  .screen.showcase:has(.sc-steps) .sc-people img { height: calc(clamp(200px, 31svh, 280px) * 0.68); }
+}
+.sc-edge { margin: 0; font-weight: 800; color: var(--coral-ink); }
+.sc-edge.bad { color: var(--sub); }
+/* R2-V-09 の残り：320 幅でも決定ボタンが札にかぶらないよう、育成画面を 568px の高さに詰める */
+@media (max-width: 350px) {
+  .screen.week { gap: 5px; padding-top: 10px; padding-bottom: 10px; }
+  .week .me { padding: 4px 8px; }
+  .week .me-face { width: 40px; height: 40px; }
+  .week .stat b { font-size: 16px; }
+  .week .stat-row button { font-size: 11px; padding: 3px 2px; white-space: nowrap; letter-spacing: -0.02em; }
+  .week .section-title { font-size: 16px; }
+  .week .tiles { gap: 5px; }
+  .week .tile { min-height: 0; padding: 4px 8px 5px; box-shadow: 0 3px 0 var(--line); }
+  .week .tile-name { font-size: 13px; line-height: 1.3; }
+  .week .tile-hint { font-size: 10px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .week .primary.big { padding-top: 6px; padding-bottom: 6px; font-size: 16px; }
+  .week .primary.big .go-sub { font-size: 10.5px; }
+  .week .sticky { bottom: 8px; }
+}
+
+/* ===== 修正3周目 ===== */
+/* 3択の答え合わせ：選んだあと、3つの返しの型を小さく並べる（◎＝今日の客の好み） */
+.sc-check { display: grid; gap: 3px; background: var(--card); border: 2px solid var(--ink); border-radius: 12px; padding: 6px 9px; font-size: 12px; font-weight: 700; line-height: 1.4; }
+.sc-check > span { display: flex; align-items: center; gap: 6px; min-width: 0; color: var(--sub); }
+.sc-check > span.on { color: var(--ink); font-weight: 900; }
+.sc-check .kata { flex: none; min-width: 4.6em; text-align: center; }
+.sc-check-text { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sc-check > span > small { flex: none; font-size: 10.5px; font-weight: 900; background: var(--ink); color: #fff; border-radius: 999px; padding: 0 7px; }
+.sc-check-note { font-size: 10.5px; font-weight: 700; color: var(--sub); text-align: right; }
+/* ネタ帳：門出の2本の予告、見せ場の見通し、畳んだ決まり */
+.neta-two { margin: 0; font-size: 12px; font-weight: 800; line-height: 1.45; color: var(--coral-ink); }
+.neta-outlook { display: block; margin-top: 2px; font-size: 12px; font-weight: 700; color: var(--sub); }
+.neta-rules { font-size: 12px; }
+.neta-rules > summary { cursor: pointer; font-weight: 800; color: var(--sub); text-decoration: underline; text-underline-offset: 3px; padding: 2px 0; width: fit-content; }
+.neta-rules > .small { margin: 3px 0 0; line-height: 1.4; }
+/* 本番前：本番へ進むボタンは、画面が長くても下に出したままにする */
+.screen.event > .sticky { bottom: max(10px, env(safe-area-inset-bottom)); }
+.roster-auto { margin: 0; font-size: 12.5px; font-weight: 800; line-height: 1.45; background: var(--sun-light); border-radius: 10px; padding: 5px 8px; }
+/* 称号：折り返すなら前半と後半の切れ目で（1文字だけ次の行に落とさない） */
+.result-title strong { text-wrap: balance; }
+.result-title strong .chunk { display: inline-block; }
+/* 育成画面：注意（出席不足・来週バイトだけ）は札の説明の行に出す（浮かせた札は上の段に重なる） */
+.week .tile-hint.alert { color: var(--coral-ink); font-weight: 900; }
+@media (max-width: 340px) { .week .tile-hint.alert { font-size: 9.5px; letter-spacing: -0.04em; text-overflow: clip; } }
+/* 舞台の結果の内訳：「ネタ帳」は「ネタと能力」の内側（字下げして、別に足したように見せない） */
+.why-row.sub { border-top: none; padding-top: 0; font-size: 12px; }
+.why-row.sub span { padding-left: 1em; }
+.why-row.sub b { color: var(--sub); }
+/* 「セーブ」ボタンを足したぶん、育成画面の見出しの間を詰める（日付が ♪ に重ならないように） */
+.week .week-head-right { gap: 5px; }
+.week .week-head-right .adv-log-btn { padding-left: 8px; padding-right: 8px; }
+@media (max-width: 430px) {
+  .week .week-head .date { font-size: 20px; }
+}
+@media (max-width: 350px) {
+  .week .week-head .date { font-size: 14px; }
+  .week .week-head-right { gap: 3px; }
+  .week .week-head-right .adv-log-btn { padding-left: 6px; padding-right: 6px; font-size: 11px; }
+}
+/* 「入学する」の直後に出す、セーブの注意。黒い画面に白い字。どこを押しても進む */
+.save-notice {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: stretch;
+  gap: 18px;
+  width: 100%;
+  margin: 0;
+  padding: 32px max(28px, calc(50vw - 200px));
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  background: #000;
+  color: #fff;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.9;
+  text-align: left;
+  animation: save-notice-in 0.6s ease both;
+}
+.save-notice > span { display: block; }
+.save-notice:active:not(:disabled) { transform: none; box-shadow: none; }
+.save-notice-head { font-size: 13px; letter-spacing: 0.2em; color: #bbb; text-align: center; margin-bottom: 6px; }
+.save-notice-tap { font-size: 12px; color: #999; text-align: center; margin-top: 14px; }
+@keyframes save-notice-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .save-notice { animation: none; } }

@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest'
 import { BACKGROUNDS } from './data/backgrounds'
 import { TOTAL_TURNS, turnOf, weekInfo } from './data/calendar'
 import { createGame, doStage, endEvents, resolveStory, runWeek, type DayAction, type NightAction } from './engine'
+import { tie } from './bonds'
 import { buildEpilogue } from './epilogue'
 import { STORIES } from './events'
 import { TSUKKOMI_SCENES, gradeTsukkomi, gradeWord, pickScenes, playerLean, tsukkomiZones } from './showcase'
+import { SITE_URL } from './site'
 import type { GameState } from './types'
 
 // 簡単なボット。ネタ作り・ネタ合わせ・バイトを状況に応じて回す
@@ -17,11 +19,12 @@ function botWeek(s: GameState, i: number): [DayAction, NightAction] {
   return [day, night]
 }
 
-function drainEvents(s: GameState): GameState {
+// grades：本番の見せ場の出来。渡さなければ見せ場なし（加点0）
+function drainEvents(s: GameState, grades?: ('great' | 'good' | 'miss')[]): GameState {
   let guard = 0
   while (s.pending.length && guard++ < 50) {
     const ev = s.pending[0]
-    if (ev.type === 'stage') s = doStage(s)
+    if (ev.type === 'stage') s = doStage(s, grades)
     else {
       const view = STORIES[ev.key].view(s, ev.params ?? {})
       s = resolveStory(s, 0, view.input ? 'テストコンビ' : undefined)
@@ -30,17 +33,17 @@ function drainEvents(s: GameState): GameState {
   return s
 }
 
-function playThrough(background: string, seed: number): GameState {
+function playThrough(background: string, seed: number, grades?: ('great' | 'good' | 'miss')[]): GameState {
   let s = createGame({ name: '山田太郎', callName: 'ヤマダ', background, origin: 'tokyo', role: 'boke', style: 'manzai', hairColor: '#333', outfit: 'parka', seed })
-  s = drainEvents(s)
+  s = drainEvents(s, grades)
   s = endEvents(s)
   let i = 0
   while (s.phase !== 'result' && i < 100) {
     const [d, n] = botWeek(s, i++)
     s = runWeek(s, d, n)
-    s = drainEvents(s)
+    s = drainEvents(s, grades)
     s = endEvents(s)
-    s = drainEvents(s)
+    s = drainEvents(s, grades)
   }
   return s
 }
@@ -65,6 +68,21 @@ describe('通しプレイ', () => {
     const ep = buildEpilogue(s)
     expect(ep.months.length).toBeGreaterThanOrEqual(7)
     expect(ep.shareText).toContain('称号：')
+    // Xの文字数（全角は2、URLは23として280まで）に収まり、遊べる場所のURLで終わる
+    expect(ep.shareText.endsWith(SITE_URL)).toBe(true)
+    const body = ep.shareText.slice(0, -SITE_URL.length)
+    const weight = [...body].reduce((n, c) => n + (c.charCodeAt(0) > 0x10ff ? 2 : 1), 23)
+    expect(weight).toBeLessThanOrEqual(280)
+  })
+
+  it('名前が長くてもシェアの文はXの上限に収まる', () => {
+    const s = playThrough('highschool', 1234)
+    s.player.name = '寿限無寿限無五劫の擦り切れ海砂利水'
+    s.comboName = 'ジュゲムジュゲムゴコウノ'
+    const text = buildEpilogue(s).shareText
+    const body = text.slice(0, -SITE_URL.length)
+    expect([...body].reduce((n, c) => n + (c.charCodeAt(0) > 0x10ff ? 2 : 1), 23)).toBeLessThanOrEqual(280)
+    expect(text).toContain('称号：')
   })
 
   it('同じシードなら同じ結果になる', () => {
@@ -82,7 +100,12 @@ describe('通しプレイ', () => {
     s = runWeek(s, { type: 'rest' }, { type: 'sleep' })
     s = endEvents(drainEvents(s))
     expect(s.skills).not.toContain('kumi')
-    s.seniors[0].respect = 70
+    // 認めが少し高いだけでも届かない（極みは取りづらく）
+    s.seniors[0].respect = 75
+    s = runWeek(s, { type: 'rest' }, { type: 'sleep' })
+    s = endEvents(drainEvents(s))
+    expect(s.skills).not.toContain('kumi')
+    s.seniors[0].respect = 95
     s = runWeek(s, { type: 'rest' }, { type: 'sleep' })
     s = endEvents(drainEvents(s))
     expect(s.skills).toContain('kumi')
@@ -110,6 +133,36 @@ describe('バランスの目安', () => {
     // 総代は簡単には取れない
     expect(grads.filter((g) => g === 1).length).toBeLessThan(10)
   })
+
+  it('見せ場をまずまずでこなすボットでも、賞レースの1回戦を通るのは半分くらいまで', () => {
+    let entries = 0
+    let passes = 0
+    for (let seed = 1; seed <= 30; seed++) {
+      const s = playThrough(BACKGROUNDS[seed % BACKGROUNDS.length].id, seed, ['good'])
+      entries += s.contestResults.length
+      passes += s.contestResults.filter((c) => c.result.includes('通過')).length
+    }
+    expect(passes / entries).toBeLessThan(0.6)
+  })
+})
+
+describe('10月からの発展イベント', () => {
+  it('行事が毎週あっても、仲の良い相手の3段目まで届く', () => {
+    let reached = 0
+    // 20周で見る（10周だと、数値を合わせ直すたびに乱数の並びで4〜6周の間を揺れる。60周で数えると半分強が届く）
+    for (let seed = 1; seed <= 20; seed++) {
+      let s = createGame({ name: 'a', callName: 'a', role: 'boke', style: 'manzai', seed })
+      tie(s, 'tsujido', 80)
+      s = endEvents(drainEvents(s))
+      for (let i = 0; s.phase !== 'result' && i < 100; i++) {
+        const [d, n] = botWeek(s, i)
+        s = drainEvents(runWeek(s, d, n))
+        s = drainEvents(endEvents(s))
+      }
+      if ((s.counters.dev_tsujido ?? 0) >= 3) reached++
+    }
+    expect(reached).toBeGreaterThanOrEqual(8)
+  })
 })
 
 describe('ネタ見せの見せ場', () => {
@@ -125,7 +178,7 @@ describe('ネタ見せの見せ場', () => {
     const miss = doStage(s, ['miss']).lastStage!
     expect(great.score).toBeGreaterThan(miss.score)
     expect(great.showcase).toEqual(['great'])
-    expect(great.summary).toMatch(/笑い \d+回/)
+    expect(great.summary).toMatch(/笑い\d+回/)
     expect(great.tally).toBeDefined()
   })
 
@@ -143,16 +196,24 @@ describe('ネタ見せの見せ場', () => {
     expect(scenes[0].kind).toBe('word')
   })
 
-  it('ボケの評価は芸風と客層で変わる', () => {
+  it('ボケの評価は、客の好み・芸風・展開の札の型で変わる', () => {
     const s = base()
-    const lean = playerLean(s)
-    const other = lean === 'shuru' ? 'oudou' : 'shuru'
-    expect(gradeWord(s, 'netamise', 'flat')).toBe('miss')
-    // 講師は王道、審査員はシュールを買う
-    const teacherBest = gradeWord(s, 'netamise', 'oudou')
-    const judgeBest = gradeWord(s, 'contest_manzai', 'shuru')
-    expect(lean === 'oudou' ? teacherBest : judgeBest).toBe('great')
-    expect(gradeWord(s, lean === 'oudou' ? 'contest_manzai' : 'netamise', other)).toBe('good')
+    // 芸風は王道（発想力と表現力がつり合う）、展開の札はベタ（あるある）、対応力は低い
+    s.skills = []
+    s.stats = { ...s.stats, idea: 50, expr: 50, adlib: 10 }
+    s.cards = [...s.cards, 'k_wordsen']
+    s.neta = { ...s.neta, cards: { ...s.neta.cards, tenkai: 'k_aruaru' } }
+    expect(playerLean(s)).toBe('oudou')
+    // 講師は王道好み。芸風が王道なのでドッ。ベタは札の型どおりでクスッ、シュールはどこにも掛からずシーン
+    expect([gradeWord(s, 'netamise', 'oudou'), gradeWord(s, 'netamise', 'beta'), gradeWord(s, 'netamise', 'shuru')]).toEqual(['great', 'good', 'miss'])
+    // 審査員はシュール好み。芸風も札も違い、対応力も足りない日は、客に合わせてもクスッまで
+    expect(gradeWord(s, 'contest_manzai', 'shuru')).toBe('good')
+    // 展開をシュールの札に組み替えると、同じ返しがドッになる
+    s.neta = { ...s.neta, cards: { ...s.neta.cards, tenkai: 'k_wordsen' } }
+    expect(gradeWord(s, 'contest_manzai', 'shuru')).toBe('great')
+    // 一般のお客さんはベタ好み。「平凡」だった3つ目の返しが、いちばんの答えになる日がある
+    s.neta = { ...s.neta, cards: { ...s.neta.cards, tenkai: 'k_aruaru' } }
+    expect([gradeWord(s, 'sankou', 'beta'), gradeWord(s, 'sankou', 'oudou'), gradeWord(s, 'sankou', 'shuru')]).toEqual(['great', 'good', 'miss'])
   })
 
   it('ツッコミの間はボケごとに位置が違い、大舞台ほど狭い', () => {
@@ -171,14 +232,51 @@ describe('ネタ見せの見せ場', () => {
 })
 
 describe('主人公の設定', () => {
-  it('経歴は高校卒業、東京の実家住まい、見た目は性別で決まる', () => {
+  it('経歴は高校卒業、上京して一人暮らし、見た目は性別で決まる', () => {
     const s = createGame({ name: 'a', callName: 'a', gender: 'female', role: 'tsukkomi', style: 'conte', seed: 1 })
     expect(s.player.background).toBe('fresh')
-    expect(s.player.origin).toBe('local')
+    expect(s.player.origin).toBe('tokyo')
     expect(s.player.gender).toBe('female')
     expect(s.partner).toBeNull()
     const m = createGame({ name: 'b', callName: 'b', role: 'boke', style: 'manzai', seed: 1 })
     expect(m.player.gender).toBe('male')
     expect(m.player.hairColor).not.toBe(s.player.hairColor)
+  })
+})
+
+describe('話と仕組みのずれ（点検で見つかった分）', () => {
+  const base = () => endEvents(drainEvents(createGame({ name: 'a', callName: 'a', role: 'boke', style: 'manzai', seed: 5 })))
+
+  it('ネタ見せで順番が回ってこなかった回は、スベった扱いにしない', () => {
+    for (let seed = 1; seed <= 40; seed++) {
+      const s0 = { ...base(), rng: seed, queueChoice: 'last' as const, phase: 'event' as const, pending: [{ type: 'stage' as const, kind: 'netamise' as const }] }
+      const s = doStage(s0)
+      if (!s.lastStage?.unseen) continue
+      expect(s.counters.suberi ?? 0).toBe(s0.counters.suberi ?? 0)
+      expect(s.motivation).toBe(s0.motivation)
+      return
+    }
+    throw new Error('見てもらえない回が一度も出なかった')
+  })
+
+  it('居候させてくれるのは、仲と認めの両方が足りる先輩だけ', () => {
+    const run = (respect: number) => {
+      const s = base()
+      s.seniors = s.seniors.map((x) => (x.id === 'haibara' ? { ...x, like: 60, respect } : { ...x, like: 0, respect: 0 }))
+      s.pending = [{ type: 'story', key: 'debt' }]
+      s.phase = 'event'
+      return resolveStory(s, 0)
+    }
+    expect(run(10).flags.isourou).toBeFalsy()
+    expect(run(40).flags.isourou).toBe(true)
+  })
+
+  it('三校対抗戦に選ばれたら、舞台がある', () => {
+    const s = base()
+    s.flags.tokushin = true
+    s.pending = [{ type: 'story', key: 'sankou' }]
+    s.phase = 'event'
+    const t = resolveStory(s, 0)
+    expect(t.pending.some((e) => e.type === 'stage' && e.kind === 'sankou')).toBe(true)
   })
 })

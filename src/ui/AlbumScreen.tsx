@@ -1,17 +1,35 @@
 import { KIND_ORDER, KIWAMI_HINT, RIVAL_ENDINGS, ROUTES, type Album } from '../game/album'
-import { SKILLS } from '../game/data/skills'
+import { ALBUM_SKILLS } from '../game/data/skills'
 import { CAREERS, CAREER_SCENES, openCareers } from '../game/careers'
 import { SkillBadge } from './parts'
+import { portrait } from './art'
+
+// アルバムの丸い写真。まだ見ていない人は黒い影にする
+const CAREER_FACE: Record<string, string> = { fresh: 'hero_m', circle: 'hero_f_circle', salaryman: 'hero_m_salaryman' }
+function Face({ chara, locked }: { chara: string; locked: boolean }) {
+  const src = portrait(chara, locked ? 'normal' : 'smile')
+  if (!src) return null
+  return (
+    <span className={`album-face ${locked ? 'locked' : ''}`} aria-hidden="true">
+      <img src={src} alt="" draggable={false} />
+    </span>
+  )
+}
 
 // 卒業アルバム。見たもの・取ったものを周をまたいで並べ、まだのところは伏せて数だけ見せる
 export function AlbumScreen({ album, onBack }: { album: Album; onBack: () => void }) {
   const picks = album.careerPicks ?? []
   const pickCount = CAREER_SCENES.reduce((a, c) => a + c.choices, 0)
-  const total = SKILLS.length + ROUTES.length + RIVAL_ENDINGS.length + CAREERS.length + pickCount
+  const total = ALBUM_SKILLS.length + ROUTES.length + RIVAL_ENDINGS.length + CAREERS.length + pickCount
   const have = album.skills.length + album.routes.length + album.rivals.length + album.careers.length + picks.length
   const seenOf = (key: string) => picks.filter((p) => p.startsWith(`${key}:`)).length
   return (
     <div className="screen album">
+      <header className="screen-head">
+        <button className="link" onClick={onBack}>
+          ← 戻る
+        </button>
+      </header>
       <section className="card">
         <div className="small">大笑芸能学院</div>
         <h2>卒業アルバム</h2>
@@ -22,7 +40,7 @@ export function AlbumScreen({ album, onBack }: { album: Album; onBack: () => voi
           <dd>{album.bestRank ? `${album.bestRank}${album.bestScore !== undefined ? `（${album.bestScore}点）` : ''}` : '-'}</dd>
           <dt>卒業大会</dt>
           <dd>{album.bestGrad ? (album.bestGrad === 1 ? '優勝（卒業総代）' : `${album.bestGrad}位`) : '-'}</dd>
-          <dt>うめた数</dt>
+          <dt>埋めた数</dt>
           <dd>
             {have} / {total}
           </dd>
@@ -30,13 +48,19 @@ export function AlbumScreen({ album, onBack }: { album: Album; onBack: () => voi
       </section>
 
       <section className="card">
-        <h2>キャラクター</h2>
-        <ul className="album-list">
-          {CAREERS.map((c, i) => (
-            <li key={c.id} className={album.careers.includes(c.id) ? '' : 'locked'}>
-              {!openCareers(album.runs).includes(c.id) ? `？？？（あと${i - album.runs}回卒業すると）` : album.careers.includes(c.id) ? `${c.label}で卒業` : `${c.label}（まだ卒業していない）`}
-            </li>
-          ))}
+        <h2>経歴</h2>
+        {/* 顔と札を1組ずつ並べる（どの顔がどの経歴かが分かるように）。まだ卒業していない経歴は影 */}
+        <ul className="album-list album-careers">
+          {CAREERS.map((c, i) => {
+            const open = openCareers(album.runs).includes(c.id)
+            const done = album.careers.includes(c.id)
+            return (
+              <li key={c.id} className={done ? '' : 'locked'}>
+                <Face chara={CAREER_FACE[c.id] ?? 'hero_m'} locked={!done} />
+                <span>{!open ? `？？？（あと${i - album.runs}回卒業すると）` : done ? `${c.label}（卒業済み）` : `${c.label}（まだ）`}</span>
+              </li>
+            )
+          })}
         </ul>
         {/* 経歴だけの場面。選んだ道の数を出し、まだ一度も見ていない場面は名前を伏せる */}
         {CAREERS.filter((c) => CAREER_SCENES.some((x) => x.career === c.id)).map((c) => {
@@ -71,6 +95,7 @@ export function AlbumScreen({ album, onBack }: { album: Album; onBack: () => voi
           return (
             <div key={r} className="album-group">
               <h3>
+                <Face chara={r === 'mido' ? 'rival1' : 'rival2'} locked={!seen} />
                 {r === 'mido' ? '御堂' : '真壁'}
                 <span className="small">
                   {seen} / {list.length}
@@ -103,7 +128,7 @@ export function AlbumScreen({ album, onBack }: { album: Album; onBack: () => voi
       <section className="card">
         <h2>特殊能力</h2>
         {KIND_ORDER.map(({ kind, label }) => {
-          const list = SKILLS.filter((d) => d.kind === kind)
+          const list = ALBUM_SKILLS.filter((d) => d.kind === kind)
           const got = list.filter((d) => album.skills.includes(d.id))
           return (
             <div key={kind} className="album-group">
@@ -139,7 +164,7 @@ export function AlbumScreen({ album, onBack }: { album: Album; onBack: () => voi
       </section>
 
       <button className="big" onClick={onBack}>
-        もどる
+        戻る
       </button>
     </div>
   )
