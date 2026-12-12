@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useState } from 'react'
+import { Fragment, useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { buildEpilogue, finalLossNote, nextGoal, scoreParts, stageRecord } from '../game/epilogue'
 import { loadAlbum, recordRun } from '../game/album'
 import { bestLineHead, bestQuote, NO_BEST_LINE } from '../game/bestLine'
@@ -108,7 +108,8 @@ export function ResultScreen({ state, onRestart, onAlbum }: { state: GameState; 
         <div className="result-title">
           <span className="small">称号</span>
           {/* 1文字だけ次の行に落ちないよう、折り返すなら前半と後半の切れ目で折る */}
-          <strong>
+          {/* 長い称号（「転んでもタダでは起きない」など）は、いちばん長い切れ目が枠に収まる大きさまで字を縮める */}
+          <strong style={{ '--len': Math.max(...rv.titleParts.map((t) => t.length)) } as CSSProperties}>
             {rv.titleParts.map((t, i) => (
               <span key={i} className="chunk">
                 {t}

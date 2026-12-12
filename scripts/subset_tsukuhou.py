@@ -22,7 +22,7 @@ FIXED = 'ワラガク！とあるお笑い養成所の一年' + '0123456789月�
 
 def chars() -> str:
     stage = (ROOT / 'src/game/stage.ts').read_text(encoding='utf-8')
-    titles = re.findall(r"^\s+title: '([^']+)'", stage, re.M)
+    titles = re.findall(r"\btitle: '([^']+)'", stage)
     review = (ROOT / 'src/game/review.ts').read_text(encoding='utf-8')
     head = re.search(r'const TITLE_HEAD[^{]*\{(.*?)\n\}', review, re.S).group(1)
     tail = re.search(r'const tail =(.*?)const title =', review, re.S).group(1)
