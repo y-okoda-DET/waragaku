@@ -1940,6 +1940,7 @@ p {
 }
 .result-title {
   position: relative;
+  container-type: inline-size;
   align-items: center;
   text-align: center;
   padding: 18px 14px 16px;
@@ -1963,7 +1964,8 @@ p {
   border-radius: 4px;
 }
 .result-title strong {
-  font-size: 27px;
+  /* 枠の内側の幅（cqi）を、いちばん長い切れ目の字数で割った大きさまで縮める。1字は字送り込みで約1.1字分 */
+  font-size: min(27px, calc(100cqi / (var(--len, 8) * 1.1)));
   line-height: 1.35;
   letter-spacing: 0.04em;
   animation: shogo-in 0.9s cubic-bezier(.2,1.4,.4,1) 0.3s both;
